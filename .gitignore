@@ -1,0 +1,26 @@
+# Segredos — nunca versionados.
+.env
+*.env
+!*.env.exemplo
+*.key
+*.pem
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ruff_cache/
+.pytest_cache/
+
+# INDEX-<dominio>.md: índices gerados, não versionados
+docs/INDEX-*.md
+docs/**/INDEX-*.md
+
+# Entry file de ferramenta — gerado pelo mecanismo de carga, com caminho
+# absoluto da máquina. Não pertence ao repositório.
+CLAUDE.md
+GEMINI.md
