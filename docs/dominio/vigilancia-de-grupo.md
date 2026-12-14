@@ -29,14 +29,14 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 
 - **Grupo** (raiz): configuração mais estado.
 - Configuração: identidade do Grupo no malote, Persona, Perfil de Disparo, Workspace do Grupo, Limite do Grupo, janela, Debounce, idade máxima.
-- Estado: Cursor, mensagens já vistas, tentativas por Candidata, instantes dos envios da última hora, Decisões gravadas e envios a confirmar.
+- Estado: Cursor (o marcador do Diário de Chegadas do malote e o instante em que foi gravado), mensagens já vistas, tentativas por Candidata, instantes dos envios da última hora, Decisões gravadas e envios a confirmar.
 
 **Invariantes**
 
 - Grupo cuja identidade lida diferir da configurada aborta o Tick.
 - Estado e memória de um Grupo nunca são lidos ou gravados por outro.
 - Fala própria nunca é Candidata.
-- O Cursor nunca fica mais velho que a idade máxima da Candidata.
+- O Cursor gravado há mais que a idade máxima da Candidata reinicia pelo ponto de partida do Diário: o que ficou para trás nunca seria Candidata.
 - Candidata mais velha que a idade máxima não é respondida.
 - O número de Respostas na última hora não passa do Limite do Grupo.
 - O Envio de uma Candidata tem identificador derivado da mensagem; repetir não duplica.
@@ -125,4 +125,4 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - Perfil de Disparo é um subconjunto dos quatro Gatilhos mais os parâmetros deles. Gatilho novo exige código.
 - O Limite Total é por hora, no mesmo modelo do Limite do Grupo.
 - Um Tick percorre todos os Grupos em sequência.
-- O instante da mensagem é o declarado pelo aparelho de quem enviou, como no malote; a leitura retrocede uma margem sobre o Cursor e descarta o que já foi visto.
+- A leitura é pelo Diário de Chegadas do malote, em ordem de gravação, e traz o texto vigente da mensagem (edição incluída). O Cursor só avança depois de a página ser processada, e a leitura que não chega ao fim do Diário aborta o Tick sem avançar o Cursor.
