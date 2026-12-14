@@ -1,0 +1,135 @@
+---
+id: 202612141720
+projeto: atento
+tipo: referencia
+descricao: "Linguagem universal do atento: termos da vigilância de grupos, com sinônimos a evitar"
+status: rascunho
+aprovado-em:
+escopo: repo:atento
+plataforma: "*"
+tags: [glossario, atento, linguagem-universal, ddd]
+---
+
+# Atento
+
+Vigia grupos de WhatsApp e só aciona um modelo quando a mensagem é com a Persona. Este glossário fixa os termos do núcleo. Nenhum deles nomeia um grupo, uma pessoa ou um cliente.
+
+## Vocabulário
+
+### Quem e onde
+
+**Persona**:
+O assistente que responde no Grupo. Tem nome, uma identidade no Acervo e regras próprias. O programa fala em nome dela; o modelo nunca fala.
+*Evitar*: bot, agente (agente é o do Workspace), assistente.
+
+**Grupo**:
+Uma conversa de grupo vigiada. Tem configuração, estado e Workspace próprios, e nada dele aparece em outro Grupo.
+*Evitar*: chat, sala, conversa (conversa é do malote).
+
+**Workspace do Grupo**:
+A pasta onde o modelo é chamado para aquele Grupo, com `CONTEXTO.md`, regras e memória próprios. É o que impede a contaminação entre Grupos.
+*Evitar*: pasta do grupo, sessão.
+
+### O que dispara
+
+**Gatilho**:
+Uma regra determinística que diz se uma mensagem é com a Persona. Os quatro: marcação, citação, nome e continuação.
+*Evitar*: trigger, regra de disparo, filtro.
+
+**Perfil de Disparo**:
+O conjunto de Gatilhos ligados para um Grupo, com os parâmetros deles (por exemplo, a expressão do nome e os minutos de continuação). O código é o mesmo para todos os Grupos; o Perfil é o que muda.
+*Evitar*: modo, preset, versão.
+
+**Candidata**:
+Mensagem que um Gatilho aponta como provocação à Persona e que passou nas guardas (idade, tentativas, teto do Lote).
+*Evitar*: provocação (é o fato; Candidata é o que o plano separou), pendente.
+
+**Fala própria**:
+Mensagem da própria Persona no Acervo lido. Nunca é Candidata.
+*Evitar*: mensagem do bot, resposta anterior.
+
+**Debounce**:
+Espera mínima antes de avaliar uma mensagem, para o autor terminar de escrever.
+*Evitar*: atraso, delay.
+
+### O que vai ao modelo
+
+**Lote**:
+As Candidatas entregues ao modelo numa única chamada. Tem teto por chamada.
+*Evitar*: batch, rodada (rodada é do roadmap).
+
+**Janela**:
+As mensagens recentes que acompanham o Lote como contexto.
+*Evitar*: histórico, contexto (contexto é o `CONTEXTO.md` do Workspace).
+
+**Ref**:
+O número de uma mensagem dentro da Janela, que o modelo usa para dizer a qual Candidata responde.
+*Evitar*: id (o id é da mensagem no malote), índice.
+
+**Decisão**:
+O que o modelo devolve para um Lote: Respostas e Silêncios, em formato fixo. É proposta, não ordem.
+*Evitar*: saída do modelo, resposta do modelo.
+
+**Resposta**:
+Texto que a Persona enviaria a uma Candidata, proposto pelo modelo e aprovado pela validação.
+*Evitar*: mensagem, reply.
+
+**Silêncio**:
+Decisão de não responder a uma Candidata, com motivo.
+*Evitar*: ignorar, descarte (descarte é pelas guardas, antes do modelo).
+
+### Ritmo e limites
+
+**Tick**:
+Uma execução do Atento: lê, planeja, consulta o modelo se houver Candidata, valida e envia. Percorre todos os Grupos configurados.
+*Evitar*: ciclo (ciclo é do roadmap), execução, rodada.
+
+**Cursor**:
+O instante até onde um Grupo já foi lido. Nunca fica mais velho que a idade máxima da Candidata.
+*Evitar*: checkpoint, offset.
+
+**Limite do Grupo**:
+O máximo de Respostas por hora de um Grupo.
+*Evitar*: cota, rate limit.
+
+**Limite Total**:
+O máximo de Respostas por hora somando todos os Grupos. Contador compartilhado, com trava. Ao descartar uma Resposta por causa dele, o Tick registra no log e sai com código diferente de 0.
+*Evitar*: limite global, teto geral.
+
+**Parada de Emergência**:
+Arquivo que, presente, faz o Tick sair sem enviar e sem chamar o modelo. Vale antes de cada envio.
+*Evitar*: kill switch, pausa.
+
+**Dry-run**:
+Modo padrão: decide e registra o que enviaria, mas não envia. Enviar é opt-in.
+*Evitar*: simulação, teste.
+
+### Registro
+
+**Trilha de Decisões**:
+O registro, só do usuário e fora do log do job, do que a Persona teria respondido e do que calou, para conferir o dry-run.
+*Evitar*: log de decisões, histórico.
+
+**Envio**:
+O pedido de envio ao malote, com identificador derivado da mensagem provocadora, de modo que repetir o pedido não duplica a mensagem.
+*Evitar*: postagem, disparo.
+
+## Relações
+
+- Um **Grupo** tem um **Perfil de Disparo**, um **Workspace do Grupo**, um **Cursor** e um **Limite do Grupo**.
+- Um **Tick** percorre N **Grupos** e respeita um **Limite Total**.
+- Um **Lote** tem de uma a N **Candidatas** (N é o teto do Lote) e uma **Janela**.
+- Uma **Decisão** tem **Respostas** e **Silêncios**, cada um ligado a uma **Candidata** pela **Ref**.
+
+## Diálogo de exemplo
+
+> Dev: Se a mensagem cita uma fala da Persona, vira Candidata?
+> Especialista: Se o Perfil de Disparo do Grupo liga a citação, sim, e só depois de passar no Debounce e na idade máxima.
+> Dev: E se o Limite do Grupo já estourou?
+> Especialista: A Candidata segue ao modelo só se couber; a Resposta que passar do Limite é descartada com motivo.
+
+## Ambiguidades resolvidas
+
+- **"Provocação" × "Candidata":** provocação é o fato de uma mensagem acionar um Gatilho; Candidata é a provocação que passou nas guardas e foi ao Lote.
+- **"Ciclo", "rodada" e "tick":** Tick é a execução do programa; ciclo e rodada são do roadmap de desenvolvimento e não aparecem no código.
+- **"Agente":** o agente do Workspace é quem o modelo executa; a Persona é a identidade que o Grupo enxerga.

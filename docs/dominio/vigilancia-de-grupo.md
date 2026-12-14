@@ -1,0 +1,128 @@
+---
+id: 202612141722
+projeto: atento
+tipo: dominio
+descricao: Modelo do contexto único do atento, a vigilância de grupos com Persona
+status: rascunho
+aprovado-em:
+escopo: repo:atento
+plataforma: "*"
+dominios: [tecnologia]
+tags: [dominio, ddd, vigilancia]
+---
+
+# Domínio: Vigilância de Grupo
+
+## Propósito
+
+Decidir, sem modelo, quando uma mensagem de Grupo é com a Persona; chamar o modelo só nesse caso; e enviar a resposta pelo programa, dentro de limites.
+
+## Linguagem
+
+Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de Disparo, Candidata, Fala própria, Debounce, Lote, Janela, Ref, Decisão, Resposta, Silêncio, Tick, Cursor, Limite do Grupo, Limite Total, Parada de Emergência, Dry-run, Trilha de Decisões, Envio.
+
+## Agregados
+
+### Grupo
+
+**Entidades / Objetos de Valor**
+
+- **Grupo** (raiz): configuração mais estado.
+- Configuração: identidade do Grupo no malote, Persona, Perfil de Disparo, Workspace do Grupo, Limite do Grupo, janela, Debounce, idade máxima.
+- Estado: Cursor, mensagens já vistas, tentativas por Candidata, instantes dos envios da última hora, Decisões gravadas e envios a confirmar.
+
+**Invariantes**
+
+- Grupo cuja identidade lida diferir da configurada aborta o Tick.
+- Estado e memória de um Grupo nunca são lidos ou gravados por outro.
+- Fala própria nunca é Candidata.
+- O Cursor nunca fica mais velho que a idade máxima da Candidata.
+- Candidata mais velha que a idade máxima não é respondida.
+- O número de Respostas na última hora não passa do Limite do Grupo.
+- O Envio de uma Candidata tem identificador derivado da mensagem; repetir não duplica.
+- Em Dry-run, o estado marca as Candidatas como vistas: ao ligar o envio, o que foi ensaiado não é enviado depois.
+
+**Ciclo de vida**: configurado → vigiado a cada Tick → Candidata → Lote → Decisão → Resposta enviada ou Silêncio.
+
+### Limite Total
+
+**Entidades / Objetos de Valor**
+
+- **Contador compartilhado** (raiz): instantes das Respostas de todos os Grupos na última hora.
+- Teto por hora.
+
+**Invariantes**
+
+- A soma das Respostas de todos os Grupos na última hora não passa do teto.
+- Resposta descartada pelo teto é registrada no log com o Grupo e o motivo, e o Tick sai com código diferente de 0 uma vez por descarte, não a cada Tick enquanto o contador está cheio.
+- Apagar o estado zera o contador. A garantia não cobre isso.
+
+## Operações
+
+### executar-tick
+- **Ator:** sistema (agendador de quem instala) ou humano.
+- **Entrada:** configuração de todos os Grupos; opção de enviar (desligada por padrão).
+- **Saída:** por Grupo, contagem de Candidatas, Respostas, Silêncios e descartes; código de saída.
+- **Regras:** com a Parada de Emergência presente, sai com 0 sem enviar e sem chamar o modelo, e registra `parado=emergencia`. Sem Candidata não chama o modelo. Falha da chamada ao modelo ou do envio sai com código diferente de 0 e motivo no erro padrão. Cada Grupo falha isolado dos demais.
+- **Não-funcionais:** Padrão. Idempotência é pelo identificador do Envio. Não há concorrência de edição: dois Ticks simultâneos são impedidos por trava de quem agenda.
+
+### classificar-provocacao
+- **Ator:** sistema.
+- **Entrada:** Perfil de Disparo e mensagens lidas.
+- **Saída:** o Gatilho que disparou (marcação, citação, nome, continuação) ou nenhum.
+- **Regras:** só avalia os Gatilhos ligados no Perfil. Menção em terceira pessoa não é nome.
+- **Não-funcionais:** Padrão. Função pura.
+
+### planejar-lote
+- **Ator:** sistema.
+- **Entrada:** mensagens, estado, Perfil, instante atual.
+- **Saída:** Candidatas, Janela e descartes com motivo.
+- **Regras:** aplica Debounce, idade máxima, tentativas e teto do Lote.
+- **Não-funcionais:** Padrão. Função pura, não muda o estado.
+
+### consultar-modelo
+- **Ator:** sistema.
+- **Entrada:** pedido montado com regras e contexto do Workspace do Grupo, Janela e Candidatas.
+- **Saída:** Decisão em formato fixo.
+- **Regras:** roda no diretório do Workspace do Grupo. O texto do Grupo é pergunta, nunca ordem. O modelo não envia. Saída fora do formato conta como falha, com no máximo uma nova tentativa por Candidata.
+- **Não-funcionais:** Padrão. O isolamento do modelo (sem ferramentas) é de quem instala; o Atento não o garante.
+
+### validar-decisao
+- **Ator:** sistema.
+- **Entrada:** Lote e Decisão.
+- **Saída:** Respostas aprovadas e recusas com motivo.
+- **Regras:** recusa Ref fora das Candidatas, Ref repetida, texto vazio ou acima do máximo de caracteres, e texto que pareça CPF.
+- **Não-funcionais:** Padrão. Função pura.
+
+### enviar-resposta
+- **Ator:** sistema.
+- **Entrada:** Resposta aprovada.
+- **Saída:** Envio confirmado, pendente ou falho.
+- **Regras:** respeita Limite do Grupo e Limite Total e a Parada de Emergência antes de cada Envio. Confere o estado do Envio no malote; `falhou`, ou pendente além do prazo, é erro do Tick. O texto decidido é gravado antes do Envio, para uma nova tentativa reenviar o mesmo texto.
+- **Não-funcionais:** Padrão.
+
+### repetir-dia
+- **Ator:** humano.
+- **Entrada:** Grupo, dia, configuração (inclusive uma alternativa).
+- **Saída:** o que a mesma lógica teria decidido, sem enviar nada.
+- **Regras:** serve para medir mudança de Perfil antes de ligá-la.
+- **Não-funcionais:** Padrão. Nunca envia e nunca altera o estado do Grupo.
+
+## Relações com outros contextos
+
+- **malote** (externo): fonte das mensagens, destino do Envio, pela interface de linha de comando e atrás de um adaptador.
+- **Modelo** (externo): chamado por um adaptador, atrás de uma função injetável.
+
+## Fora do domínio
+
+- Agendar o Tick (cron, timer ou outro): é de quem instala.
+- Isolar a sessão do modelo e controlar credenciais.
+- Avisar o dono: é do sistema de captura de log de quem instala.
+- Regras de conversa da Persona: ficam no Workspace do Grupo, e o Atento só as lê.
+
+## Premissas
+
+- Perfil de Disparo é um subconjunto dos quatro Gatilhos mais os parâmetros deles. Gatilho novo exige código.
+- O Limite Total é por hora, no mesmo modelo do Limite do Grupo.
+- Um Tick percorre todos os Grupos em sequência.
+- O instante da mensagem é o declarado pelo aparelho de quem enviou, como no malote; a leitura retrocede uma margem sobre o Cursor e descarta o que já foi visto.
