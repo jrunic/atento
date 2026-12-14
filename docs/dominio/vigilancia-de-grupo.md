@@ -36,7 +36,7 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - Grupo cuja identidade lida diferir da configurada aborta o Tick.
 - Estado e memória de um Grupo nunca são lidos ou gravados por outro.
 - Fala própria nunca é Candidata.
-- O Cursor gravado há mais que a idade máxima da Candidata reinicia pelo ponto de partida do Diário: o que ficou para trás nunca seria Candidata.
+- O Cursor gravado há mais que a idade máxima da Candidata reinicia pelo ponto de partida do Diário, sem ler o acúmulo. O reinício semeia os ids a avaliar com as mensagens ainda mais novas que a idade máxima e não vistas: o que chegou durante o intervalo parado e ainda pode ser respondido não se perde. Vale para o primeiro Tick e para o marcador expirado.
 - Candidata mais velha que a idade máxima não é respondida.
 - O número de Respostas na última hora não passa do Limite do Grupo.
 - O Envio de uma Candidata tem identificador derivado da mensagem; repetir não duplica.
