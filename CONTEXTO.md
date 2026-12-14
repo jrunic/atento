@@ -44,13 +44,13 @@ Vigia grupos de WhatsApp e só aciona um modelo quando a mensagem é com ele. A 
 ### Bibliotecas
 
 - **Política:** só biblioteca padrão. Dependência nova exige decisão registrada em `docs/decisoes/`.
-- **Ferramentas de desenvolvimento** (`ruff`, `shellcheck`, `bats`) ficam fora das dependências do produto.
+- **Ferramentas de desenvolvimento** (`ruff`) ficam fora das dependências do produto.
 
 ### Estrutura
 
 ```
 src/atento/   código do produto
-tests/        testes (unittest e bats)
+tests/        testes (unittest)
 scripts/      scripts de apoio
 docs/         documentação (Diátaxis), arquitetura e decisões
 ```
@@ -58,17 +58,16 @@ docs/         documentação (Diátaxis), arquitetura e decisões
 ### Testes
 
 - **Python:** `unittest` da biblioteca padrão, em `tests/`.
-- **Shell:** `bats`, em `tests/`.
+- **Ponta a ponta:** também em `unittest`, com executáveis falsos do malote e do Paseo em `tests/fixtures/bin/`.
 
 ### Build/Run
 
-- **Testes:** `python3 -m unittest discover -s tests`
-- **Run:** `python3 -m atento` (a definir na primeira spec)
+- **Testes:** `bash scripts/rodar-testes.sh`
+- **Run:** `python3 -m atento tick`
 
 ### Lint/Format
 
 - **Python:** `ruff check` e `ruff format`
-- **Shell:** `shellcheck`
 
 ## Onde o trabalho acontece
 

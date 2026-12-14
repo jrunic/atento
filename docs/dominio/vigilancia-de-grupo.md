@@ -29,7 +29,7 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 
 - **Grupo** (raiz): configuração mais estado.
 - Configuração: identidade do Grupo no malote, Persona, Perfil de Disparo, Workspace do Grupo, Limite do Grupo, janela, Debounce, idade máxima.
-- Estado: Cursor (o marcador do Diário de Chegadas do malote e o instante em que foi gravado), mensagens já vistas, tentativas por Candidata, instantes dos envios da última hora, Decisões gravadas e envios a confirmar.
+- Estado, só com ids e nunca texto de mensagem: Cursor (o marcador do Diário de Chegadas do malote e o instante em que foi gravado), ids a avaliar, mensagens já vistas, tentativas por Candidata, instantes dos envios da última hora, Decisões gravadas e envios a confirmar.
 
 **Invariantes**
 
@@ -125,4 +125,4 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - Perfil de Disparo é um subconjunto dos quatro Gatilhos mais os parâmetros deles. Gatilho novo exige código.
 - O Limite Total é por hora, no mesmo modelo do Limite do Grupo.
 - Um Tick percorre todos os Grupos em sequência.
-- A leitura é pelo Diário de Chegadas do malote, em ordem de gravação, e traz o texto vigente da mensagem (edição incluída). O Cursor só avança depois de a página ser processada, e a leitura que não chega ao fim do Diário aborta o Tick sem avançar o Cursor.
+- O Diário de Chegadas do malote diz o que chegou, em ordem de gravação; o contexto e o texto vigente (edição incluída) vêm de uma leitura das mensagens recentes, feita só quando há o que avaliar. O Cursor só avança depois de a página ser processada, e a leitura que não chega ao fim do Diário aborta o Tick sem avançar o Cursor.

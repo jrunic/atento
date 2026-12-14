@@ -85,7 +85,7 @@ Uma execução do Atento: lê, planeja, consulta o modelo se houver Candidata, v
 *Evitar*: ciclo (ciclo é do roadmap), execução, rodada.
 
 **Cursor**:
-O instante até onde um Grupo já foi lido. Nunca fica mais velho que a idade máxima da Candidata.
+O ponto do Diário de Chegadas do malote até onde um Grupo já foi lido: um marcador, com o instante em que foi gravado. Cursor gravado há mais que a idade máxima da Candidata reinicia pelo ponto de partida do Diário.
 *Evitar*: checkpoint, offset.
 
 **Limite do Grupo**:
