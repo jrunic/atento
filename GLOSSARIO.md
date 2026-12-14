@@ -3,8 +3,8 @@ id: 202612141720
 projeto: atento
 tipo: referencia
 descricao: "Linguagem universal do atento: termos da vigilância de grupos, com sinônimos a evitar"
-status: rascunho
-aprovado-em:
+status: aprovado
+aprovado-em: 2026-12-14
 escopo: repo:atento
 plataforma: "*"
 tags: [glossario, atento, linguagem-universal, ddd]

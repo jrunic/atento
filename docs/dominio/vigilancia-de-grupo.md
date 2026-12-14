@@ -3,8 +3,8 @@ id: 202612141722
 projeto: atento
 tipo: dominio
 descricao: Modelo do contexto único do atento, a vigilância de grupos com Persona
-status: rascunho
-aprovado-em:
+status: aprovado
+aprovado-em: 2026-12-14
 escopo: repo:atento
 plataforma: "*"
 dominios: [tecnologia]
