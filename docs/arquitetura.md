@@ -21,8 +21,9 @@ atento/
 ├── README.md
 ├── CONTEXTO.md        padrões técnicos e restrições
 ├── src/atento/        código do produto
-├── tests/             testes
-├── scripts/           scripts de apoio
+├── tests/             testes (unittest), com executáveis falsos em tests/fixtures/bin/
+├── scripts/           rodar-testes.sh e varredura.py
+├── exemplos/          configuração de exemplo, com valores sintéticos
 └── docs/
     ├── arquitetura.md
     ├── decisoes/
@@ -32,12 +33,17 @@ atento/
 
 ## Módulos principais
 
-A preencher na primeira spec.
-
 | Módulo | Responsabilidade |
 |---|---|
-| a definir | a definir |
+| `classificacao` | Gatilhos: por que uma mensagem provoca a Persona. Puro. |
+| `plano` | Lote, Janela, validação da Decisão e pedido ao modelo. Puro. |
+| `tick` | Um Tick em dry-run, por Bordas injetáveis. |
+| `bordas` | Malote (Diário e janela) e Paseo (modelo), por subprocesso. |
+| `estado` | Estado do Grupo em disco, só do usuário, só com ids. |
+| `configuracao` | Leitura do TOML de um Grupo. |
+| `trilha` | Trilha de Decisões e a retenção dela. |
+| `cli` | `python3 -m atento tick`. |
 
 ## Estado atual
 
-Estrutura criada em 2026-12-14. Aguardando a primeira spec.
+Ciclo 1 em desenvolvimento: um Grupo, em dry-run.
