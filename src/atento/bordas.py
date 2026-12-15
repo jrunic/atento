@@ -1,0 +1,161 @@
+"""Bordas reais: malote (leitura) e Paseo (modelo). Só subprocesso e arquivo.
+
+O erro nunca leva a saída dos subprocessos: ela pode conter texto de mensagem. Levam o comando, o código
+de saída e a categoria.
+"""
+import datetime
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+from .erros import ErroAtento, ErroMarcadorExpirado
+
+TIMEOUT_MALOTE_S = 25
+LIMITE_JANELA = 500
+LIMITE_PAGINA_DIARIO = 500
+NOMES_TTL_S = 12 * 3600
+CODIGO_MARCADOR_EXPIRADO = 8  # o malote distingue o marcador expirado (410) com este código de saída
+
+
+class Prazo:
+    """Prazo total do Tick: toda chamada de subprocesso usa o que sobrou dele."""
+
+    def __init__(self, segundos):
+        self.fim = time.monotonic() + segundos
+
+    def restante(self):
+        return self.fim - time.monotonic()
+
+
+def iso(ms):
+    return datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def texto_vigente(m):
+    """O texto da última edição vale sobre o original, mesmo vazio (legenda apagada)."""
+    return {**m, "conteudo": m["textoAtual"] if "textoAtual" in m else m.get("conteudo")}
+
+
+class Reais:
+    def __init__(self, cfg, estado, prazo, agora_ms):
+        self.cfg, self.estado, self.prazo, self.agora_ms = cfg, estado, prazo, agora_ms
+
+    def _rodar(self, args, timeout, cwd=None):
+        restante = self.prazo.restante()
+        if restante <= 0:
+            raise ErroAtento("prazo total do Tick estourado")
+        try:
+            return subprocess.run(args, capture_output=True, text=True, cwd=cwd,
+                                  timeout=min(timeout, restante))
+        except subprocess.TimeoutExpired:
+            raise ErroAtento(f"{args[0]} estourou o tempo")
+        except FileNotFoundError:
+            raise ErroAtento(f"{args[0]} não está no PATH")
+
+    def _malote(self, *args):
+        r = self._rodar(["malote", *args, "--json"], TIMEOUT_MALOTE_S)
+        if r.returncode != 0:
+            if r.returncode == CODIGO_MARCADOR_EXPIRADO:
+                raise ErroMarcadorExpirado(f"malote {args[0]} saiu {r.returncode}: marcador expirado")
+            raise ErroAtento(f"malote {args[0]} saiu {r.returncode}")
+        try:
+            return json.loads(r.stdout[r.stdout.index("{"):])
+        except ValueError:
+            raise ErroAtento(f"malote {args[0]} devolveu saída que não é JSON")
+
+    def _campo(self, resposta, chave, comando):
+        try:
+            return resposta[chave]
+        except (KeyError, TypeError):
+            raise ErroAtento(f"malote {comando} devolveu resposta sem o campo esperado")
+
+    def verificar(self):
+        """Guarda: a conversa lida é o Grupo do endereço configurado."""
+        d = self._malote("detalhar", "--conversa", self.cfg["conversa_id"])
+        if d.get("endereco") != self.cfg["endereco"]:
+            raise ErroAtento(f"a conversa {self.cfg['conversa_id']} não é o Grupo configurado")
+
+    def ponto_de_partida(self):
+        return self._campo(self._malote("chegadas", "--ponto-de-partida"), "proximo", "chegadas")
+
+    def diario(self, marcador):
+        d = self._malote("chegadas", "--depois", marcador, "--conversa", self.cfg["conversa_id"],
+                         "--origem", "ao-vivo", "--tipo", "mensagem,edicao",
+                         "--limite", str(LIMITE_PAGINA_DIARIO))
+        for chave in ("chegadas", "proximo", "ultima"):
+            self._campo(d, chave, "chegadas")
+        return d
+
+    def janela(self, desde_ms):
+        d = self._malote("mensagens", "--conversa", self.cfg["conversa_id"], "--desde", iso(desde_ms),
+                         "--ordem", "cronologica", "--limite", str(LIMITE_JANELA))
+        mensagens = self._campo(d, "mensagens", "mensagens")
+        if len(mensagens) >= LIMITE_JANELA:
+            raise ErroAtento(f"a leitura da janela bateu no limite de {LIMITE_JANELA} mensagens; "
+                             "as mais recentes não foram lidas")
+        return [texto_vigente(m) for m in mensagens]
+
+    def nomes(self):
+        """autorId -> primeiro nome, em cache no estado (a lista de participantes passa de 2 MB)."""
+        e = self.estado
+        if e.get("nomes") and self.agora_ms - e.get("nomes_em", 0) < NOMES_TTL_S * 1000:
+            return e["nomes"]
+        p = self._campo(self._malote("participantes", "--conversa", self.cfg["conversa_id"]), "presenca",
+                        "participantes")
+        mapa = {}
+        for lista in ("presentes", "sairamAntes", "aindaNaoEntraram", "semInformacao"):
+            for a in p.get(lista, []):
+                nome = (a.get("nome") or "").split("|")[0].strip()
+                if nome and nome[0].isalpha():
+                    for k in (a.get("identificadorId"), a.get("pessoaId")):
+                        if k:
+                            mapa[k] = nome
+        e["nomes"], e["nomes_em"] = mapa, self.agora_ms
+        return mapa
+
+    def consultar(self, pedido, esquema):
+        cfg = self.cfg
+        with tempfile.TemporaryDirectory() as d:
+            arquivo = os.path.join(d, "esquema.json")
+            with open(arquivo, "w") as f:
+                json.dump(esquema, f)
+            args = ["paseo", "run", "--provider", cfg["provider"], "--model", cfg["modelo"],
+                    "--workspace", cfg["workspace"], "--mode", cfg["modo"],
+                    "--title", f"atento {cfg['nome']} (descartável)", "--label", f"atento={cfg['nome']}",
+                    "--wait-timeout", f"{cfg['espera_do_modelo_s']}s", "--output-schema", arquivo]
+            for chave, valor in cfg["ambiente"].items():
+                args += ["--env", f"{chave}={valor}"]
+            args.append(pedido)
+            r = self._rodar(args, cfg["espera_do_modelo_s"] + 15, cwd=d)
+        if r.returncode != 0:
+            raise ErroAtento(f"paseo run saiu {r.returncode}")
+        try:
+            return json.loads(r.stdout)
+        except ValueError:
+            raise ErroAtento("o modelo devolveu saída que não é JSON")
+
+    def arquivar(self):
+        """Arquiva (inclusive o que ainda roda) os agentes do Atento, em qualquer diretório. Falha ao
+        arquivar não derruba o Tick, mas fala no erro padrão: agente sobrando é o sintoma que o dry-run mede."""
+        r = self._rodar(["paseo", "ls", "-g", "--label", f"atento={self.cfg['nome']}", "-q"], 30)
+        if r.returncode != 0:
+            print(f"atento: paseo ls saiu {r.returncode}", file=sys.stderr)
+            return
+        for ident in r.stdout.split():
+            a = self._rodar(["paseo", "agent", "archive", "--force", ident], 30)
+            if a.returncode != 0:
+                print(f"atento: não arquivou o agente {ident} (saída {a.returncode})", file=sys.stderr)
+
+    def regras(self):
+        pasta = self.cfg["pasta"]
+        try:
+            with open(os.path.join(pasta, self.cfg["regras"])) as f:
+                r = f.read()
+            with open(os.path.join(pasta, "CONTEXTO.md")) as f:
+                c = f.read()
+        except OSError as e:
+            raise ErroAtento(f"regras ou contexto do Grupo ilegíveis em {pasta}: {type(e).__name__}")
+        return r, c

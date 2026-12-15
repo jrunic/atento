@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Dublê do paseo: registra a chamada e o diretório; `run` devolve a decisão do cenário.
+echo "paseo $* [cwd=$PWD]" >> "$STUB_LOG"
+case "$1" in
+  run) cat "$STUB_DECISAO" ;;
+  ls)  echo "agente1" ;;
+  *)   : ;;
+esac
