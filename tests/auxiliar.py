@@ -1,0 +1,81 @@
+"""Dado sintético e bordas falsas compartilhados pelos testes."""
+import copy
+
+MIN = 60000
+AGORA = 1_000_000_000_000
+CFG = {
+    "nome": "grupo-teste", "persona_nome": "Persona", "persona_tokens": ["111"],
+    "persona_autores": ["p-tel", "p-lid"], "fala_propria_por_direcao": True,
+    "nome_regex": r"\bpersona\b", "continuacao_min": 5, "debounce_s": 45,
+    "max_idade_min": 20, "janela_min": 60, "max_msgs": 40,
+    "max_candidatas_por_lote": 3, "max_chars": 700,
+    "fuso_horas": -4, "apresentacao": "Você é a Persona no grupo.",
+}
+
+
+def msg(i, autor, texto, antes_min, direcao="recebida", citacao=None):
+    return {"id": f"m{i}", "autorId": autor, "conteudo": texto, "direcao": direcao,
+            "ocorridaEm": AGORA - int(antes_min * MIN), "citacao": citacao}
+
+
+def chegada(i, tipo="mensagem"):
+    return {"tipo": tipo, "mensagemId": f"m{i}"}
+
+
+def decisao_para(refs_texto):
+    return {"respostas": [{"ref": r, "texto": t, "base": "conversa", "motivo": "x"} for r, t in refs_texto],
+            "silencio": []}
+
+
+class Fake:
+    """Bordas falsas: guardam o que foi chamado.
+
+    `paginas` é a lista de páginas do Diário que `diario` devolve em ordem; sem ela, uma página única
+    com as `chegadas` dadas.
+    """
+
+    def __init__(self, msgs, chegadas=None, paginas=None, decisao=None, expirado_na_primeira=False):
+        from atento.erros import ErroMarcadorExpirado
+        self.msgs, self.decisao, self.chamadas = msgs, decisao, []
+        self.paginas = list(paginas) if paginas is not None else [
+            {"chegadas": chegadas if chegadas is not None else [], "proximo": "m1", "ultima": True}]
+        self.expirado = expirado_na_primeira
+        self._expirado_erro = ErroMarcadorExpirado
+        self.gravacoes, self.registros, self.marcadores_lidos = [], [], []
+
+    def bordas(self):
+        from atento.tick import Bordas
+        return Bordas(
+            verificar=lambda: self.chamadas.append("verificar"),
+            ponto_de_partida=lambda: "m0", diario=self._diario, janela=self._janela,
+            nomes=lambda: {"a1": "Ana Silva"}, consultar=self._consultar,
+            arquivar=lambda: self.chamadas.append("arquivar"),
+            gravar=lambda e: self.gravacoes.append(copy.deepcopy(e)),
+            regras=lambda: ("REGRAS", "CONTEXTO"), registrar=self.registros.append)
+
+    def _diario(self, marcador):
+        self.marcadores_lidos.append(marcador)
+        if self.expirado:
+            self.expirado = False
+            raise self._expirado_erro("marcador expirado")
+        pagina = self.paginas.pop(0) if len(self.paginas) > 1 else self.paginas[0]
+        return pagina
+
+    def _janela(self, desde_ms):
+        self.chamadas.append(("janela", desde_ms))
+        return self.msgs
+
+    def _consultar(self, pedido, esquema):
+        self.chamadas.append(("consultar", pedido, esquema))
+        if isinstance(self.decisao, Exception):
+            raise self.decisao
+        return self.decisao
+
+    def consultas(self):
+        return [c for c in self.chamadas if isinstance(c, tuple) and c[0] == "consultar"]
+
+    def janelas(self):
+        return [c for c in self.chamadas if isinstance(c, tuple) and c[0] == "janela"]
+
+    def eventos(self, nome):
+        return [r for r in self.registros if r.get("evento") == nome]

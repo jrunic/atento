@@ -1,0 +1,42 @@
+"""Gatilhos: por que uma mensagem provoca a Persona. Funções puras."""
+import re
+
+
+def e_propria(cfg, m):
+    """Fala da Persona. Quando a leitura é pelo acervo dela, a fala é a mensagem enviada."""
+    if cfg.get("fala_propria_por_direcao") and m.get("direcao") == "enviada":
+        return True
+    return m.get("autorId") in cfg["persona_autores"]
+
+
+def fala_propria_antes(cfg, msgs, i):
+    """(instante, autor com quem ela falava) da última fala da Persona antes de msgs[i], ou (None, None).
+    Interlocutor = autor humano logo antes do bloco de falas dela."""
+    j = i - 1
+    while j >= 0 and not e_propria(cfg, msgs[j]):
+        j -= 1
+    if j < 0:
+        return None, None
+    ultima = msgs[j]["ocorridaEm"]
+    while j >= 0 and e_propria(cfg, msgs[j]):
+        j -= 1
+    return ultima, (msgs[j]["autorId"] if j >= 0 else None)
+
+
+def tipo_de_provocacao(cfg, msgs, i):
+    """Por que msgs[i] provoca a Persona (marcacao, citacao, nome, continuacao), ou None."""
+    m = msgs[i]
+    texto = m.get("conteudo") or ""
+    if any(f"@{tok}" in texto for tok in cfg["persona_tokens"]):
+        return "marcacao"
+    c = m.get("citacao")
+    if c and (c.get("autorId") in cfg["persona_autores"]
+              or (cfg.get("fala_propria_por_direcao") and c.get("direcao") == "enviada")):
+        return "citacao"
+    if re.search(cfg["nome_regex"], texto, re.I):
+        return "nome"
+    ultima, interlocutor = fala_propria_antes(cfg, msgs, i)
+    if (texto and ultima and interlocutor == m.get("autorId")
+            and 0 < m["ocorridaEm"] - ultima <= cfg["continuacao_min"] * 60000):
+        return "continuacao"
+    return None
