@@ -32,7 +32,7 @@ O estado guarda só ids, nunca o texto das mensagens. A Trilha guarda o texto da
 | `conversa_id` | Identificador da conversa no malote. |
 | `endereco` | Endereço do Grupo. Se a conversa lida tiver outro, o Tick aborta. |
 | `persona_nome` | Nome da Persona, usado no pedido ao modelo. |
-| `persona_tokens` | Números que, depois de `@`, marcam a Persona. |
+| `persona_tokens` | Números que, depois de `@`, marcam a Persona. O número que o WhatsApp escreve numa menção pode ser o telefone ou um identificador de conta de 15 dígitos, e pode não ser o que você espera: copie de uma menção real à Persona no próprio grupo. Menção com número que não está aqui não provoca a Persona, e o Tick não avisa. |
 | `persona_autores` | Identificadores de autor que são a Persona. |
 | `nome_regex` | Expressão que reconhece o nome da Persona numa mensagem. |
 | `apresentacao` | Primeira frase do pedido ao modelo. |
