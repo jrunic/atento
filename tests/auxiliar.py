@@ -49,6 +49,9 @@ class Fake:
         self.pedidos, self.envios = [], []      # todo pedido de Envio / só os aceitos: (identificador, texto)
         self.erros_de_envio = []                # um por pedido, na ordem: exceção a levantar ou None
         self.estados_do_envio = {}              # identificador -> estado devolvido por `confirmar`
+        self.total = None                       # o Limite Total entregue às Bordas (LimiteTotal), ou None
+        self.erro_de_conferencia = None         # exceção que a borda `conferir` levanta
+        self.ao_enviar = None                   # função chamada dentro de cada pedido de Envio
 
     def bordas(self):
         from atento.tick import Bordas
@@ -59,7 +62,13 @@ class Fake:
             arquivar=lambda: self.chamadas.append("arquivar"),
             gravar=lambda e: self.gravacoes.append(copy.deepcopy(e)),
             regras=lambda: ("REGRAS", "CONTEXTO"), registrar=self.registros.append,
-            enviar=self._enviar, confirmar=self._confirmar, parado=self._parado)
+            enviar=self._enviar, confirmar=self._confirmar, parado=self._parado,
+            conferir=self._conferir, total=self.total)
+
+    def _conferir(self):
+        self.chamadas.append("conferir")
+        if self.erro_de_conferencia:
+            raise self.erro_de_conferencia
 
     def _parado(self):
         self.chamadas.append("parado")
@@ -69,6 +78,8 @@ class Fake:
 
     def _enviar(self, identificador, texto):
         self.pedidos.append((identificador, texto))
+        if self.ao_enviar:
+            self.ao_enviar()
         erro = self.erros_de_envio.pop(0) if self.erros_de_envio else None
         if erro:
             raise erro
