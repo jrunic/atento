@@ -2,11 +2,13 @@
 from dataclasses import dataclass
 from typing import Callable
 
-from .erros import ErroAtento, ErroMarcadorExpirado
+from .envio import decidir_envio, identificador_de_envio, podar, vagas
+from .erros import ErroAtento, ErroEnvioPermanente, ErroMarcadorExpirado
 from .classificacao import tipo_de_provocacao
 from .plano import esquema_da_decisao, montar_pedido, planejar, sem_cpf, validar
 
 VISTAS_MAX = 2000
+PENDENTE_MAX_MIN = 10
 MAX_PAGINAS = 20
 
 
@@ -58,11 +60,21 @@ def _marcador_de_partida(cfg, estado, bordas, agora_ms, relato):
     return bordas.ponto_de_partida(), True
 
 
-def _parar(estado, bordas, agora_ms, relato, no_inicio):
+def _descartar_decidida(estado, bordas, id_, motivo, agora_ms):
+    """A Resposta decidida sai do estado (e o texto com ela) e a mensagem fica marcada como respondida."""
+    estado.get("decididas", {}).pop(id_, None)
+    estado.setdefault("respondidas", {})[id_] = {"destino": "descartada", "em_ms": agora_ms}
+    bordas.registrar({"evento": "descartada", "id": id_, "motivo": motivo})
+
+
+def _parar(cfg, estado, bordas, agora_ms, relato, no_inicio):
     """Parada de Emergência vista pelo Tick. Não lê o Diário, não consulta o modelo, não pede Envio e não mexe
     no Cursor; só deixa a marca que o primeiro Tick sem parada usa para recomeçar do presente."""
     estado["parado_em"] = agora_ms
     relato["parado"] = True
+    for id_, d in list(estado.get("decididas", {}).items()):  # o texto não fica parado dias no estado
+        if agora_ms - d["em"] > cfg["max_idade_min"] * 60000:
+            _descartar_decidida(estado, bordas, id_, "idade", agora_ms)
     if no_inicio:
         try:
             bordas.arquivar()  # recolher agente do modelo que sobrou não fala com o malote nem com o modelo
@@ -81,17 +93,127 @@ def _descartar_na_retomada(estado, bordas, ids, relato):
     relato["retomada"] = len(ids)
 
 
+def _situacao_do_envio(bordas, identificador):
+    """Estado do Envio no malote. Falha ao perguntar, ou resposta sem o campo, conta como pendente."""
+    try:
+        return str(bordas.confirmar(identificador))
+    except ErroAtento:
+        return "desconhecido"
+
+
+def _conferir_pendentes(estado, bordas, agora_ms, relato, falhas):
+    """Reconsulta os Envios pedidos e ainda não confirmados. Falhou, ou pendente além do prazo, é erro do Tick uma vez."""
+    pendentes = estado.get("a_confirmar", {})
+    for ident, desde in list(pendentes.items()):
+        situacao = _situacao_do_envio(bordas, ident)
+        if situacao == "enviado":
+            del pendentes[ident]
+            bordas.registrar({"evento": "envio", "identificador": ident, "estado": situacao})
+        elif situacao == "falhou":
+            del pendentes[ident]
+            bordas.registrar({"evento": "envio", "identificador": ident, "estado": situacao})
+            falhas.append(f"Envio {ident} falhou no malote")
+        elif agora_ms - desde > PENDENTE_MAX_MIN * 60000:
+            del pendentes[ident]
+            bordas.registrar({"evento": "envio", "identificador": ident, "estado": "pendente além do prazo"})
+            falhas.append(f"Envio {ident} segue pendente há mais de {PENDENTE_MAX_MIN} min e pode ainda sair")
+        else:
+            relato["pendentes"] += 1
+
+
+def _enviar_decididas(cfg, estado, bordas, agora_ms, relato, falhas, ids):
+    """Pede o Envio das Respostas decididas em `ids`, uma a uma, na ordem das guardas (já pedida, Parada, Limite).
+    Devolve True se a Parada interrompeu. Falha do pedido fica em `falhas` e a Resposta continua guardada."""
+    decididas = estado.get("decididas", {})
+    for id_ in ids:
+        if id_ not in decididas:
+            continue
+        d = decididas[id_]
+        if agora_ms - d["em"] > cfg["max_idade_min"] * 60000:
+            _descartar_decidida(estado, bordas, id_, "idade", agora_ms)
+            continue
+        veredito = decidir_envio(cfg, estado, id_, agora_ms, bordas.parado())
+        ident = identificador_de_envio(cfg, id_)
+        if veredito == "pular":
+            decididas.pop(id_)
+            continue
+        if veredito == "parar":
+            _parar(cfg, estado, bordas, agora_ms, relato, no_inicio=False)
+            return True
+        if veredito == "limite":
+            _descartar_decidida(estado, bordas, id_, "limite do Grupo", agora_ms)
+            relato["limite"] += 1
+            continue
+        try:
+            bordas.enviar(ident, d["texto"])
+        except ErroEnvioPermanente as e:
+            _descartar_decidida(estado, bordas, id_, "falha permanente do Envio", agora_ms)
+            falhas.append(str(e))
+            continue
+        except ErroAtento as e:
+            falhas.append(str(e))
+            continue
+        decididas.pop(id_)  # pedido aceito: o texto sai do estado
+        estado.setdefault("enviados", {})[ident] = agora_ms
+        estado.setdefault("envios_hora", []).append(agora_ms)
+        estado.setdefault("a_confirmar", {})[ident] = agora_ms
+        estado.setdefault("respondidas", {})[id_] = {"destino": "pedido", "em_ms": agora_ms}
+        bordas.gravar(estado)
+        relato["enviadas"] += 1
+        situacao = _situacao_do_envio(bordas, ident)
+        bordas.registrar({"evento": "envio", "id": id_, "identificador": ident, "estado": situacao})
+        if situacao == "enviado":
+            del estado["a_confirmar"][ident]
+        elif situacao == "falhou":
+            del estado["a_confirmar"][ident]
+            falhas.append(f"Envio {ident} falhou no malote")
+        else:
+            relato["pendentes"] += 1
+    return False
+
+
+def _fechar_parado(estado, bordas, relato, falhas):
+    """A Parada interrompeu no meio dos Envios: o erro de um Envio anterior ainda se reporta."""
+    if falhas:
+        raise ErroAtento("; ".join(falhas))
+    return relato
+
+
+def _terminar(estado, bordas, agora_ms, relato, falhas):
+    """Fim do Tick: grava, e só marca o Tick como bem-sucedido se nenhum Envio falhou."""
+    relato["falharam"] = len(falhas)
+    if not falhas:
+        estado["ultimo_tick_ok_ms"] = agora_ms
+    bordas.gravar(estado)
+    if falhas:
+        raise ErroAtento("; ".join(falhas))
+    return relato
+
+
 def tick(cfg, estado, bordas, agora_ms):
     """Um Tick. Devolve o relato. Falha de leitura ou do modelo levanta ErroAtento depois de
     gravar no estado o que já aconteceu. O estado não guarda texto de mensagem do Grupo; guarda o da Resposta decidida até o pedido ser aceito."""
     relato = {"novas": 0, "candidatas": 0, "descartadas": [], "respostas": 0, "recusadas": 0,
               "silencios": 0, "omitidas": 0, "expiradas": 0, "semeadas": 0, "reiniciou": False,
-              "parado": False, "retomada": 0}
+              "parado": False, "retomada": 0,
+              "enviadas": 0, "pendentes": 0, "falharam": 0, "limite": 0}
+    falhas = []
     if bordas.parado():
-        return _parar(estado, bordas, agora_ms, relato, no_inicio=True)
+        return _parar(cfg, estado, bordas, agora_ms, relato, no_inicio=True)
     retomando = estado.pop("parado_em", None) is not None  # sai do estado junto com os descartes, na mesma gravação
+    if retomando:  # o que foi decidido antes da parada não sai depois dela
+        for id_ in list(estado.get("decididas", {})):
+            _descartar_decidida(estado, bordas, id_, "retomada da parada", agora_ms)
     bordas.verificar()
     bordas.arquivar()  # recolhe agente de Tick anterior morto no meio
+    if not cfg["enviar"]:  # o texto da Persona não fica guardado num Grupo que não envia
+        for id_ in list(estado.get("decididas", {})):
+            _descartar_decidida(estado, bordas, id_, "envio desligado", agora_ms)
+    podar(estado, agora_ms)
+    _conferir_pendentes(estado, bordas, agora_ms, relato, falhas)
+    antigas = list(estado.get("decididas", {}))
+    if _enviar_decididas(cfg, estado, bordas, agora_ms, relato, falhas, antigas):
+        return _fechar_parado(estado, bordas, relato, falhas)
     marcador, semear = _marcador_de_partida(cfg, estado, bordas, agora_ms, relato)
     try:
         novos, editados, proximo = ler_diario(bordas, marcador)
@@ -120,9 +242,7 @@ def tick(cfg, estado, bordas, agora_ms):
     estado["cursor"] = {"marcador": proximo, "em_ms": agora_ms}  # em toda leitura bem-sucedida, até a vazia
     bordas.gravar(estado)  # os ids estão guardados: o marcador pode andar
     if not a_avaliar:
-        estado["ultimo_tick_ok_ms"] = agora_ms
-        bordas.gravar(estado)
-        return relato
+        return _terminar(estado, bordas, agora_ms, relato, falhas)
     if msgs is None:
         msgs = bordas.janela(agora_ms - cfg["janela_min"] * 60000)
     lidas = {m["id"] for m in msgs}
@@ -133,6 +253,13 @@ def tick(cfg, estado, bordas, agora_ms):
     estado["a_avaliar"] = [i for i in a_avaliar if i in lidas]
     estado["tentativas"] = {i: v for i, v in estado.get("tentativas", {}).items() if i in lidas}
     plano = planejar(cfg, msgs, estado, agora_ms)
+    if cfg["enviar"]:  # o Limite do Grupo corta antes da consulta: Candidata sem vaga não vai ao modelo
+        cands = plano["cands"]
+        corte = max(0, len(cands) - vagas(cfg, estado, agora_ms))
+        for m, _ in cands[:corte]:
+            plano["descartadas"].append({"id": m["id"], "motivo": "limite do Grupo"})
+        relato["limite"] += corte
+        plano["cands"] = cands[corte:]
     relato.update(novas=len(plano["novas"]), candidatas=len(plano["cands"]),
                   descartadas=list(plano["descartadas"]))
     posicao = {m["id"]: i for i, m in enumerate(msgs)}
@@ -141,7 +268,7 @@ def tick(cfg, estado, bordas, agora_ms):
                           "tipo": tipo_de_provocacao(cfg, msgs, posicao[d["id"]])})
     if plano["cands"]:
         if bordas.parado():  # a Parada pode ter chegado depois do início do Tick
-            return _parar(estado, bordas, agora_ms, relato, no_inicio=False)
+            return _parar(cfg, estado, bordas, agora_ms, relato, no_inicio=False)
         regras, contexto = bordas.regras()  # antes de gastar tentativa: regras ilegíveis não esgotam a Candidata
         tentativas = estado.setdefault("tentativas", {})
         for m, _ in plano["cands"]:
@@ -164,6 +291,9 @@ def tick(cfg, estado, bordas, agora_ms):
         recusadas_ids = {refs[r]["id"] for r, _ in recusadas if r in refs}
         decididos = {m["id"] for m, _ in ok}
         for m, texto in ok:
+            if cfg["enviar"]:  # o texto fica guardado só até o pedido de Envio ser aceito
+                estado.setdefault("decididas", {})[m["id"]] = {"texto": texto, "em": m["ocorridaEm"]}
+                estado.setdefault("respondidas", {})[m["id"]] = {"destino": "decidida", "em_ms": agora_ms}
             bordas.registrar({"evento": "resposta", "id": m["id"], "tipo": tipo_de[m["id"]],
                               "pergunta": pergunta_de[m["id"]], "texto": texto})
         for m, _ in plano["cands"]:
@@ -181,6 +311,8 @@ def tick(cfg, estado, bordas, agora_ms):
     resolvidas = [m["id"] for m in plano["novas"]]
     estado["vistas"] = (estado.get("vistas", []) + resolvidas)[-VISTAS_MAX:]
     estado["a_avaliar"] = [i for i in estado["a_avaliar"] if i not in set(resolvidas)]
-    estado["ultimo_tick_ok_ms"] = agora_ms
     bordas.gravar(estado)
-    return relato
+    novas = [i for i in estado.get("decididas", {}) if i not in antigas]
+    if _enviar_decididas(cfg, estado, bordas, agora_ms, relato, falhas, novas):
+        return _fechar_parado(estado, bordas, relato, falhas)
+    return _terminar(estado, bordas, agora_ms, relato, falhas)

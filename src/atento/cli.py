@@ -53,7 +53,8 @@ def main(argv=None):
             print("parado=emergencia")
             return 0
         # Tick ocioso não escreve nada. Só contagens: o texto das decisões vai para a Trilha, não para o log.
-        if relato["candidatas"] or relato["descartadas"] or relato["expiradas"] or relato["reiniciou"]:
+        if (relato["candidatas"] or relato["descartadas"] or relato["expiradas"] or relato["reiniciou"]
+                or relato["enviadas"] or relato["limite"] or relato["retomada"]):
             print(json.dumps({**relato, "descartadas": len(relato["descartadas"])}, ensure_ascii=False))
         return 0
     except ErroAtento as e:

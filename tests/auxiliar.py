@@ -10,7 +10,9 @@ CFG = {
     "max_idade_min": 20, "janela_min": 60, "max_msgs": 40,
     "max_candidatas_por_lote": 3, "max_chars": 700,
     "fuso_horas": -4, "apresentacao": "Você é a Persona no grupo.",
+    "endereco": "grupo@g.us", "enviar": False, "max_respostas_hora": 6,
 }
+ENVIA = {**CFG, "enviar": True, "configuracao_envio": "conta-x"}
 
 
 def msg(i, autor, texto, antes_min, direcao="recebida", citacao=None):
