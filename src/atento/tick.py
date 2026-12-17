@@ -4,7 +4,7 @@ from typing import Callable
 
 from .envio import decidir_envio, identificador_de_envio, podar, vagas
 from .erros import ErroAtento, ErroEnvioPermanente, ErroMarcadorExpirado
-from .classificacao import tipo_de_provocacao
+from .classificacao import e_propria, mencoes_desconhecidas, tipo_de_provocacao
 from .plano import esquema_da_decisao, montar_pedido, planejar, sem_cpf, validar
 
 VISTAS_MAX = 2000
@@ -91,6 +91,26 @@ def _descartar_na_retomada(estado, bordas, ids, relato):
     estado["vistas"] = (estado.get("vistas", []) + list(ids))[-VISTAS_MAX:]
     estado["tentativas"] = {i: v for i, v in estado.get("tentativas", {}).items() if i not in set(ids)}
     relato["retomada"] = len(ids)
+
+
+def _editadas_a_reavaliar(estado, bordas, editados, relato):
+    """Das mensagens editadas, as que voltam à avaliação. Edição de mensagem cuja Resposta já tem pedido de Envio
+    (ou foi descartada) é ignorada: a segunda Resposta dobraria a primeira, e o malote recusa o mesmo identificador
+    com texto diferente. Edição de mensagem cuja Resposta decidida ainda não saiu troca a Resposta pela do texto novo."""
+    reavaliar = []
+    for i in editados:
+        r = estado.get("respondidas", {}).get(i)
+        if r and r["destino"] == "decidida" and i in estado.get("decididas", {}):
+            del estado["decididas"][i]
+            del estado["respondidas"][i]
+            bordas.registrar({"evento": "resposta_trocada", "id": i})
+            reavaliar.append(i)
+        elif r:
+            bordas.registrar({"evento": "edicao_ignorada", "id": i})
+            relato["edicoes_ignoradas"] += 1
+        else:
+            reavaliar.append(i)
+    return reavaliar
 
 
 def _situacao_do_envio(bordas, identificador):
@@ -196,7 +216,8 @@ def tick(cfg, estado, bordas, agora_ms):
     relato = {"novas": 0, "candidatas": 0, "descartadas": [], "respostas": 0, "recusadas": 0,
               "silencios": 0, "omitidas": 0, "expiradas": 0, "semeadas": 0, "reiniciou": False,
               "parado": False, "retomada": 0,
-              "enviadas": 0, "pendentes": 0, "falharam": 0, "limite": 0}
+              "enviadas": 0, "pendentes": 0, "falharam": 0, "limite": 0,
+              "edicoes_ignoradas": 0, "mencoes_desconhecidas": 0}
     falhas = []
     if bordas.parado():
         return _parar(cfg, estado, bordas, agora_ms, relato, no_inicio=True)
@@ -211,8 +232,8 @@ def tick(cfg, estado, bordas, agora_ms):
             _descartar_decidida(estado, bordas, id_, "envio desligado", agora_ms)
     podar(estado, agora_ms)
     _conferir_pendentes(estado, bordas, agora_ms, relato, falhas)
-    antigas = list(estado.get("decididas", {}))
-    if _enviar_decididas(cfg, estado, bordas, agora_ms, relato, falhas, antigas):
+    decididas_agora = []  # as deste Tick: a Resposta trocada por edição tem o mesmo id da antiga
+    if _enviar_decididas(cfg, estado, bordas, agora_ms, relato, falhas, list(estado.get("decididas", {}))):
         return _fechar_parado(estado, bordas, relato, falhas)
     marcador, semear = _marcador_de_partida(cfg, estado, bordas, agora_ms, relato)
     try:
@@ -222,6 +243,7 @@ def tick(cfg, estado, bordas, agora_ms):
         relato["reiniciou"] = True
         semear = True
         novos, editados, proximo = [], [], bordas.ponto_de_partida()
+    editados = _editadas_a_reavaliar(estado, bordas, editados, relato)
     if editados:  # texto vigente mudou: a mensagem volta a ser avaliada
         fora = set(editados)
         estado["vistas"] = [i for i in estado.get("vistas", []) if i not in fora]
@@ -266,6 +288,11 @@ def tick(cfg, estado, bordas, agora_ms):
     for d in plano["descartadas"]:
         bordas.registrar({"evento": "descartada", **d,
                           "tipo": tipo_de_provocacao(cfg, msgs, posicao[d["id"]])})
+    for m in plano["novas"]:  # persona_tokens errado deixa a Persona muda: a menção desconhecida denuncia
+        numeros = [] if e_propria(cfg, m) else mencoes_desconhecidas(cfg, m.get("conteudo"))
+        if numeros:
+            bordas.registrar({"evento": "mencao_desconhecida", "id": m["id"], "numeros": numeros})
+            relato["mencoes_desconhecidas"] += 1
     if plano["cands"]:
         if bordas.parado():  # a Parada pode ter chegado depois do início do Tick
             return _parar(cfg, estado, bordas, agora_ms, relato, no_inicio=False)
@@ -293,6 +320,7 @@ def tick(cfg, estado, bordas, agora_ms):
         for m, texto in ok:
             if cfg["enviar"]:  # o texto fica guardado só até o pedido de Envio ser aceito
                 estado.setdefault("decididas", {})[m["id"]] = {"texto": texto, "em": m["ocorridaEm"]}
+                decididas_agora.append(m["id"])
                 estado.setdefault("respondidas", {})[m["id"]] = {"destino": "decidida", "em_ms": agora_ms}
             bordas.registrar({"evento": "resposta", "id": m["id"], "tipo": tipo_de[m["id"]],
                               "pergunta": pergunta_de[m["id"]], "texto": texto})
@@ -312,7 +340,6 @@ def tick(cfg, estado, bordas, agora_ms):
     estado["vistas"] = (estado.get("vistas", []) + resolvidas)[-VISTAS_MAX:]
     estado["a_avaliar"] = [i for i in estado["a_avaliar"] if i not in set(resolvidas)]
     bordas.gravar(estado)
-    novas = [i for i in estado.get("decididas", {}) if i not in antigas]
-    if _enviar_decididas(cfg, estado, bordas, agora_ms, relato, falhas, novas):
+    if _enviar_decididas(cfg, estado, bordas, agora_ms, relato, falhas, decididas_agora):
         return _fechar_parado(estado, bordas, relato, falhas)
     return _terminar(estado, bordas, agora_ms, relato, falhas)
