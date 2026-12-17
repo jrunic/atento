@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 
+from . import estado as est
 from .erros import ErroAtento, ErroMarcadorExpirado
 
 TIMEOUT_MALOTE_S = 25
@@ -159,3 +160,13 @@ class Reais:
         except OSError as e:
             raise ErroAtento(f"regras ou contexto do Grupo ilegíveis em {pasta}: {type(e).__name__}")
         return r, c
+
+    def parado(self):
+        """Há arquivo de Parada de Emergência, global ou do Grupo."""
+        return est.parada_presente(est.arquivo_de_parada_global()) or est.parada_presente(est.arquivo_de_parada(self.cfg))
+
+    def enviar(self, identificador, texto):
+        raise ErroAtento("o Envio ainda não está ligado neste passo")
+
+    def confirmar(self, identificador):
+        raise ErroAtento("a confirmação do Envio ainda não está ligada neste passo")

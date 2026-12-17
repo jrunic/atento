@@ -1,4 +1,4 @@
-"""O Tick: um Grupo, em dry-run. Fala com o mundo só por Bordas; a decisão do que fazer é do núcleo."""
+"""O Tick: um Grupo. Fala com o mundo só por Bordas; a decisão do que fazer é do núcleo."""
 from dataclasses import dataclass
 from typing import Callable
 
@@ -22,6 +22,9 @@ class Bordas:
     gravar: Callable             # (estado) -> None
     regras: Callable             # () -> (regras, contexto)
     registrar: Callable          # (evento: dict) -> None; Trilha de Decisões
+    enviar: Callable             # (identificador, texto) -> None; levanta ErroAtento (ErroEnvioPermanente se não se cura)
+    confirmar: Callable          # (identificador) -> estado do Envio no malote (str)
+    parado: Callable             # () -> bool; há arquivo de Parada de Emergência, global ou do Grupo
 
 
 def ler_diario(bordas, marcador):
@@ -55,13 +58,40 @@ def _marcador_de_partida(cfg, estado, bordas, agora_ms, relato):
     return bordas.ponto_de_partida(), True
 
 
+def _parar(estado, bordas, agora_ms, relato, no_inicio):
+    """Parada de Emergência vista pelo Tick. Não lê o Diário, não consulta o modelo, não pede Envio e não mexe
+    no Cursor; só deixa a marca que o primeiro Tick sem parada usa para recomeçar do presente."""
+    estado["parado_em"] = agora_ms
+    relato["parado"] = True
+    if no_inicio:
+        try:
+            bordas.arquivar()  # recolher agente do modelo que sobrou não fala com o malote nem com o modelo
+        except ErroAtento:
+            pass
+    bordas.gravar(estado)
+    return relato
+
+
+def _descartar_na_retomada(estado, bordas, ids, relato):
+    """Primeiro Tick sem parada, depois de uma: o que chegou antes dele não se responde."""
+    for i in ids:
+        bordas.registrar({"evento": "descartada", "id": i, "motivo": "retomada da parada"})
+    estado["vistas"] = (estado.get("vistas", []) + list(ids))[-VISTAS_MAX:]
+    estado["tentativas"] = {i: v for i, v in estado.get("tentativas", {}).items() if i not in set(ids)}
+    relato["retomada"] = len(ids)
+
+
 def tick(cfg, estado, bordas, agora_ms):
-    """Um Tick em dry-run. Devolve o relato. Falha de leitura ou do modelo levanta ErroAtento depois de
-    gravar no estado o que já aconteceu. O estado guarda só ids, nunca texto de mensagem."""
+    """Um Tick. Devolve o relato. Falha de leitura ou do modelo levanta ErroAtento depois de
+    gravar no estado o que já aconteceu. O estado não guarda texto de mensagem do Grupo; guarda o da Resposta decidida até o pedido ser aceito."""
+    relato = {"novas": 0, "candidatas": 0, "descartadas": [], "respostas": 0, "recusadas": 0,
+              "silencios": 0, "omitidas": 0, "expiradas": 0, "semeadas": 0, "reiniciou": False,
+              "parado": False, "retomada": 0}
+    if bordas.parado():
+        return _parar(estado, bordas, agora_ms, relato, no_inicio=True)
+    retomando = estado.pop("parado_em", None) is not None  # sai do estado junto com os descartes, na mesma gravação
     bordas.verificar()
     bordas.arquivar()  # recolhe agente de Tick anterior morto no meio
-    relato = {"novas": 0, "candidatas": 0, "descartadas": [], "respostas": 0, "recusadas": 0,
-              "silencios": 0, "omitidas": 0, "expiradas": 0, "semeadas": 0, "reiniciou": False}
     marcador, semear = _marcador_de_partida(cfg, estado, bordas, agora_ms, relato)
     try:
         novos, editados, proximo = ler_diario(bordas, marcador)
@@ -83,6 +113,9 @@ def tick(cfg, estado, bordas, agora_ms):
         semeadas = [m["id"] for m in msgs if m["ocorridaEm"] >= limite and m["id"] not in conhecidas]
         a_avaliar += semeadas
         relato["semeadas"] = len(semeadas)
+    if retomando:  # vale depois de semear: o reinício do Cursor não traz de volta o que chegou durante a parada
+        _descartar_na_retomada(estado, bordas, a_avaliar, relato)
+        a_avaliar = []
     estado["a_avaliar"] = a_avaliar
     estado["cursor"] = {"marcador": proximo, "em_ms": agora_ms}  # em toda leitura bem-sucedida, até a vazia
     bordas.gravar(estado)  # os ids estão guardados: o marcador pode andar
@@ -107,6 +140,8 @@ def tick(cfg, estado, bordas, agora_ms):
         bordas.registrar({"evento": "descartada", **d,
                           "tipo": tipo_de_provocacao(cfg, msgs, posicao[d["id"]])})
     if plano["cands"]:
+        if bordas.parado():  # a Parada pode ter chegado depois do início do Tick
+            return _parar(estado, bordas, agora_ms, relato, no_inicio=False)
         regras, contexto = bordas.regras()  # antes de gastar tentativa: regras ilegíveis não esgotam a Candidata
         tentativas = estado.setdefault("tentativas", {})
         for m, _ in plano["cands"]:

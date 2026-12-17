@@ -42,6 +42,11 @@ class Fake:
         self.expirado = expirado_na_primeira
         self._expirado_erro = ErroMarcadorExpirado
         self.gravacoes, self.registros, self.marcadores_lidos = [], [], []
+        self.parada, self.sequencia_de_paradas = False, []   # a borda `parado`; a sequência vale antes da fixa
+        self.parar_apos_consulta = self.parar_apos_envio = False
+        self.pedidos, self.envios = [], []      # todo pedido de Envio / só os aceitos: (identificador, texto)
+        self.erros_de_envio = []                # um por pedido, na ordem: exceção a levantar ou None
+        self.estados_do_envio = {}              # identificador -> estado devolvido por `confirmar`
 
     def bordas(self):
         from atento.tick import Bordas
@@ -51,7 +56,27 @@ class Fake:
             nomes=lambda: {"a1": "Ana Silva"}, consultar=self._consultar,
             arquivar=lambda: self.chamadas.append("arquivar"),
             gravar=lambda e: self.gravacoes.append(copy.deepcopy(e)),
-            regras=lambda: ("REGRAS", "CONTEXTO"), registrar=self.registros.append)
+            regras=lambda: ("REGRAS", "CONTEXTO"), registrar=self.registros.append,
+            enviar=self._enviar, confirmar=self._confirmar, parado=self._parado)
+
+    def _parado(self):
+        self.chamadas.append("parado")
+        if self.sequencia_de_paradas:
+            return self.sequencia_de_paradas.pop(0)
+        return self.parada
+
+    def _enviar(self, identificador, texto):
+        self.pedidos.append((identificador, texto))
+        erro = self.erros_de_envio.pop(0) if self.erros_de_envio else None
+        if erro:
+            raise erro
+        self.envios.append((identificador, texto))
+        if self.parar_apos_envio:
+            self.parada = True
+
+    def _confirmar(self, identificador):
+        self.chamadas.append(("confirmar", identificador))
+        return self.estados_do_envio.get(identificador, "enviado")
 
     def _diario(self, marcador):
         self.marcadores_lidos.append(marcador)
@@ -67,6 +92,8 @@ class Fake:
 
     def _consultar(self, pedido, esquema):
         self.chamadas.append(("consultar", pedido, esquema))
+        if self.parar_apos_consulta:
+            self.parada = True
         if isinstance(self.decisao, Exception):
             raise self.decisao
         return self.decisao

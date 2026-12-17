@@ -39,7 +39,9 @@ def mensagem(i, texto, antes_min, **extra):
             "ocorridaEm": AGORA_MS - int(antes_min * 60000), "citacao": None, **extra}
 
 
-class PontaAPonta(unittest.TestCase):
+class Base:
+    """Cenário do programa inteiro: configuração, dublês e ambiente. Não tem testes; as classes de teste herdam dele."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         t = self.tmp.name
@@ -89,6 +91,8 @@ class PontaAPonta(unittest.TestCase):
         os.makedirs(os.path.dirname(self.estado), exist_ok=True)
         self.escreve(self.estado, {"cursor": {"marcador": "m0", "em_ms": AGORA_MS - 60000}})
 
+
+class PontaAPonta(Base, unittest.TestCase):
     def test_sem_chegada_nao_le_a_janela_nem_chama_o_modelo_e_nao_escreve_no_log(self):
         self.com_cursor_recente()
         self.escreve(self.chegadas, {"chegadas": [], "proximo": "m1", "ultima": True})
@@ -206,3 +210,4 @@ class PontaAPonta(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn('"semeadas": 1', r.stdout)
         self.assertIn("paseo run", self.chamadas())
+
