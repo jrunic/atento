@@ -55,3 +55,47 @@ class Configuracao(unittest.TestCase):
             self.assertIn("um Grupo por diretório", str(ctx.exception))
             os.remove(os.path.join(d, "b.toml"))
             self.assertEqual(cf.carregar_do_diretorio(d)["nome"], "grupo-exemplo")
+
+
+class ConfiguracaoDoEnvio(unittest.TestCase):
+    def grupo(self, extra):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        with open(os.path.join(RAIZ, "exemplos", "grupo.toml")) as f:
+            base = f.read()
+        caminho = os.path.join(d.name, "grupo.toml")
+        with open(caminho, "w") as f:
+            f.write(extra + "\n" + base)
+        return caminho
+
+    def test_envio_vem_desligado_e_com_teto_de_seis_por_hora(self):
+        cfg = cf.carregar_configuracao(os.path.join(RAIZ, "exemplos", "grupo.toml"))
+        self.assertEqual((cfg["enviar"], cfg["max_respostas_hora"]), (False, 6))
+
+    def test_enviar_com_texto_aborta_mesmo_que_o_texto_seja_false(self):
+        with self.assertRaises(ErroAtento) as ctx:
+            cf.carregar_configuracao(self.grupo('enviar = "false"'))
+        self.assertIn("enviar", str(ctx.exception))
+
+    def test_enviar_ligado_exige_a_configuracao_de_envio(self):
+        with self.assertRaises(ErroAtento) as ctx:
+            cf.carregar_configuracao(self.grupo("enviar = true"))
+        self.assertIn("configuracao_envio", str(ctx.exception))
+
+    def test_enviar_ligado_com_configuracao_de_envio_carrega(self):
+        cfg = cf.carregar_configuracao(self.grupo('enviar = true\nconfiguracao_envio = "conta-x"'))
+        self.assertEqual((cfg["enviar"], cfg["configuracao_envio"]), (True, "conta-x"))
+
+    def test_teto_que_nao_e_inteiro_positivo_aborta(self):
+        for valor in ('"6"', "0", "-1", "true", "1.5"):
+            with self.subTest(valor=valor), self.assertRaises(ErroAtento):
+                cf.carregar_configuracao(self.grupo(f"max_respostas_hora = {valor}"))
+
+    def test_grupo_chamado_parar_aborta(self):
+        caminho = self.grupo("")
+        with open(caminho) as f:
+            texto = f.read().replace('nome = "grupo-exemplo"', 'nome = "PARAR"')
+        with open(caminho, "w") as f:
+            f.write(texto)
+        with self.assertRaises(ErroAtento):
+            cf.carregar_configuracao(caminho)
