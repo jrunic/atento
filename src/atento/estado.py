@@ -5,12 +5,40 @@ import os
 from .erros import ErroAtento
 
 
-def diretorio_de_estado(cfg):
+NOME_DA_PARADA = "PARAR"
+
+
+def diretorio_base_de_estado():
+    """Onde ficam os estados de todos os Grupos, e o arquivo da Parada global."""
     home = os.environ.get("ATENTO_HOME")
     if home:
-        return os.path.join(home, "estado", cfg["nome"])
+        return os.path.join(home, "estado")
     base = os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state")
-    return os.path.join(base, "atento", cfg["nome"])
+    return os.path.join(base, "atento")
+
+
+def diretorio_de_estado(cfg):
+    return os.path.join(diretorio_base_de_estado(), cfg["nome"])
+
+
+def arquivo_de_parada_global():
+    return os.path.join(diretorio_base_de_estado(), NOME_DA_PARADA)
+
+
+def arquivo_de_parada(cfg):
+    return os.path.join(diretorio_de_estado(cfg), NOME_DA_PARADA)
+
+
+def parada_presente(caminho):
+    """A Parada de Emergência é a existência do arquivo. Erro que não seja "não existe" (permissão, caminho que
+    não é diretório) conta como parada: na dúvida, o Atento para."""
+    try:
+        os.stat(caminho)
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
 
 
 def carregar_estado(caminho):
