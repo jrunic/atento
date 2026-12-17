@@ -16,7 +16,7 @@ class ParadaDeEmergencia(Base, unittest.TestCase):
     def test_parada_do_grupo_sai_0_com_a_linha_e_nao_fala_com_o_malote_nem_com_o_modelo(self):
         self.cria(os.path.join(os.path.dirname(self.estado), "PARAR"))
         r = self.tick()
-        self.assertEqual((r.returncode, r.stdout.strip(), r.stderr), (0, "parado=emergencia", ""))
+        self.assertEqual((r.returncode, r.stdout.strip(), r.stderr), (0, "parado=emergencia grupo=teste", ""))
         c = self.chamadas()
         self.assertNotIn("malote", c)
         self.assertNotIn("paseo run", c)
@@ -39,7 +39,7 @@ class ParadaDeEmergencia(Base, unittest.TestCase):
             f.write("{não é json")
         self.cria(os.path.join(os.path.dirname(self.estado), "PARAR"))
         r = self.tick()
-        self.assertEqual((r.returncode, r.stdout.strip()), (0, "parado=emergencia"))
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "parado=emergencia grupo=teste"))
 
     def test_sem_parada_o_estado_ilegivel_continua_sendo_erro(self):
         os.makedirs(os.path.dirname(self.estado), exist_ok=True)
@@ -50,7 +50,7 @@ class ParadaDeEmergencia(Base, unittest.TestCase):
     def test_remover_o_arquivo_religa_e_a_retomada_descarta_o_que_veio_antes(self):
         parar = os.path.join(os.path.dirname(self.estado), "PARAR")
         self.cria(parar)
-        self.assertEqual(self.tick().stdout.strip(), "parado=emergencia")
+        self.assertEqual(self.tick().stdout.strip(), "parado=emergencia grupo=teste")
         os.remove(parar)
         r = self.tick()
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -171,7 +171,7 @@ class EnvioDeVerdade(Base, unittest.TestCase):
         os.makedirs(os.path.dirname(self.estado), exist_ok=True)
         open(os.path.join(os.path.dirname(self.estado), "PARAR"), "w").close()
         r = self.tick()
-        self.assertEqual(r.stdout.strip(), "parado=emergencia")
+        self.assertEqual(r.stdout.strip(), "parado=emergencia grupo=teste")
         self.assertEqual(self.linhas_de_envio(), [])
 
 

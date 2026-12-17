@@ -54,6 +54,8 @@ class Base:
                 f.write(texto)
         self.log, self.mensagens, self.decisao, self.chegadas = (os.path.join(t, n) for n in
                                                                   ("chamadas.log", "mensagens.json", "decisao.json", "chegadas.json"))
+        self.workspaces = os.path.join(t, "workspaces.json")  # o que `paseo workspace ls` lista
+        self.escreve(self.workspaces, [{"workspaceId": "wks_1", "cwd": self.pasta}])
         self.escreve_config()
         self.escreve(self.decisao, {"respostas": [{"ref": 1, "texto": "olá", "base": "conversa", "motivo": "x"}],
                                     "silencio": []})
@@ -64,7 +66,7 @@ class Base:
         self.env = {**os.environ, "PYTHONPATH": os.path.join(RAIZ, "src"), "ATENTO_HOME": self.home,
                     "PATH": BIN + os.pathsep + os.environ["PATH"], "STUB_LOG": self.log,
                     "STUB_MENSAGENS": self.mensagens, "STUB_DECISAO": self.decisao,
-                    "STUB_CHEGADAS": self.chegadas}
+                    "STUB_CHEGADAS": self.chegadas, "STUB_WORKSPACES": self.workspaces}
         self.estado = os.path.join(self.home, "estado", "teste", "estado.json")
         self.trilha = os.path.join(self.home, "estado", "teste", "decisoes.jsonl")
 
@@ -174,13 +176,6 @@ class PontaAPonta(Base, unittest.TestCase):
         self.escreve(self.mensagens, {"mensagens": [mensagem(1, "@111 oi", 2, textoAtual="")]})
         r = self.tick()
         self.assertEqual((r.returncode, r.stdout), (0, ""))  # legenda apagada: não provoca mais
-
-    def test_varios_grupos_ainda_nao_e_suportado(self):
-        with open(os.path.join(self.home, "configuracao", "outro.toml"), "w") as f:
-            f.write(TOML.format(pasta=self.pasta, extra=""))
-        r = self.tick()
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("um Grupo por diretório", r.stderr)
 
     def test_resposta_do_malote_sem_o_campo_esperado_e_erro_claro(self):
         self.escreve(self.chegadas, {})

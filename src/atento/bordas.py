@@ -32,6 +32,27 @@ class Prazo:
         return self.fim - time.monotonic()
 
 
+def listar_workspaces(prazo):
+    """Os workspaces do Paseo, inclusive os em background (a listagem sem a opção não os traz): {identificador:
+    diretório}. Uma chamada por Tick, para todos os Grupos."""
+    restante = prazo.restante()
+    if restante <= 0:
+        raise ErroAtento("prazo estourado ao listar os workspaces do Paseo")
+    try:
+        r = subprocess.run(["paseo", "workspace", "ls", "--background", "--json"], capture_output=True, text=True,
+                           timeout=min(30, restante))
+    except subprocess.TimeoutExpired:
+        raise ErroAtento("paseo workspace ls estourou o tempo")
+    except FileNotFoundError:
+        raise ErroAtento("paseo não está no PATH")
+    if r.returncode != 0:
+        raise ErroAtento(f"paseo workspace ls saiu {r.returncode}")
+    try:
+        return {w["workspaceId"]: w["cwd"] for w in json.loads(r.stdout)}
+    except (ValueError, KeyError, TypeError):
+        raise ErroAtento("paseo workspace ls devolveu saída fora do formato esperado")
+
+
 def iso(ms):
     return datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -144,12 +165,13 @@ class Reais:
         arquivar não derruba o Tick, mas fala no erro padrão: agente sobrando é o sintoma que o dry-run mede."""
         r = self._rodar(["paseo", "ls", "-g", "--label", f"atento={self.cfg['nome']}", "-q"], 30)
         if r.returncode != 0:
-            print(f"atento: paseo ls saiu {r.returncode}", file=sys.stderr)
+            print(f"atento: grupo {self.cfg['nome']}: paseo ls saiu {r.returncode}", file=sys.stderr)
             return
         for ident in r.stdout.split():
             a = self._rodar(["paseo", "agent", "archive", "--force", ident], 30)
             if a.returncode != 0:
-                print(f"atento: não arquivou o agente {ident} (saída {a.returncode})", file=sys.stderr)
+                print(f"atento: grupo {self.cfg['nome']}: não arquivou o agente {ident} (saída {a.returncode})",
+                      file=sys.stderr)
 
     def regras(self):
         pasta = self.cfg["pasta"]

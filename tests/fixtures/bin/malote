@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
 # Dublê do malote: registra a chamada e devolve o JSON do cenário. Valores sintéticos.
 echo "malote $*" >> "$STUB_LOG"
+# o cenário vale para a conversa pedida: STUB_<NOME>_<CONVERSA> (conversa em maiúsculas), ou STUB_<NOME> sem sufixo
+conv=$(echo "$*" | sed -nE 's/.*--conversa ([^ ]+).*/\1/p')
+sufixo=$(echo "$conv" | tr 'a-z-' 'A-Z_')
+cenario() { local v="STUB_$1_$sufixo"; if [ -n "${!v+x}" ]; then echo "${!v}"; else v="STUB_$1"; echo "${!v}"; fi; }
 case "$1" in
-  detalhar)      echo "{\"endereco\": \"${STUB_ENDERECO:-grupo@g.us}\"}" ;;
+  detalhar)
+    end=$(cenario ENDERECO); echo "{\"endereco\": \"${end:-grupo@g.us}\"}" ;;
   mensagens)
-    case "$*" in *"--conversa c1"*"--desde"*) ;; *) echo "uso errado" >&2; exit 6 ;; esac
-    if [ -n "$STUB_MENSAGENS_ERRO" ]; then echo "$STUB_MENSAGENS_ERRO" >&2; exit 1; fi
-    cat "$STUB_MENSAGENS" ;;
+    case "$*" in *"--conversa c"[0-9]*"--desde"*) ;; *) echo "uso errado" >&2; exit 6 ;; esac
+    erro=$(cenario MENSAGENS_ERRO); if [ -n "$erro" ]; then echo "$erro" >&2; exit 1; fi
+    cat "$(cenario MENSAGENS)" ;;
   participantes) echo '{"presenca": {"presentes": [{"nome": "Ana Silva", "identificadorId": "a1"}]}}' ;;
   chegadas)
     case "$2" in
       --ponto-de-partida) echo '{"chegadas": [], "proximo": "m0", "ultima": true}' ;;
       *)
-        case "$*" in *"--conversa c1"*"--origem ao-vivo"*"--tipo mensagem,edicao"*) ;; *) echo "uso errado" >&2; exit 6 ;; esac
-        if [ -n "$STUB_CHEGADAS_RC" ]; then echo "Marcador expirado: o Diário não garante mais esse Marcador." >&2; exit "$STUB_CHEGADAS_RC"; fi
-        if [ -n "$STUB_CHEGADAS" ]; then cat "$STUB_CHEGADAS"; else echo '{"chegadas": [], "proximo": "m1", "ultima": true}'; fi ;;
+        case "$*" in *"--conversa c"[0-9]*"--origem ao-vivo"*"--tipo mensagem,edicao"*) ;; *) echo "uso errado" >&2; exit 6 ;; esac
+        rc=$(cenario CHEGADAS_RC)
+        if [ -n "$rc" ]; then echo "Marcador expirado: o Diário não garante mais esse Marcador." >&2; exit "$rc"; fi
+        cheg=$(cenario CHEGADAS)
+        if [ -n "$cheg" ]; then cat "$cheg"; else echo '{"chegadas": [], "proximo": "m1", "ultima": true}'; fi ;;
     esac ;;
   enviar)
     # estrito como o malote real: conta explícita, endereço, identificador em formato UUID e texto

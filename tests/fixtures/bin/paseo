@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Dublê do paseo: registra a chamada e o diretório; `run` devolve a decisão do cenário.
+# Dublê do paseo: registra a chamada e o diretório; `run` devolve a decisão do Grupo (rótulo atento=<nome>), ou a do
+# cenário; `workspace ls` devolve a listagem do cenário.
 echo "paseo $* [cwd=$PWD]" >> "$STUB_LOG"
 case "$1" in
-  run) cat "$STUB_DECISAO" ;;
+  run)
+    grupo=$(echo "$*" | sed -nE 's/.*--label atento=([^ ]+).*/\1/p' | tr 'a-z-' 'A-Z_')
+    v="STUB_DECISAO_$grupo"
+    if [ -n "${!v}" ]; then cat "${!v}"; else cat "$STUB_DECISAO"; fi ;;
   ls)  echo "agente1" ;;
+  workspace) cat "${STUB_WORKSPACES:-/dev/null}" ;;
   *)   : ;;
 esac
