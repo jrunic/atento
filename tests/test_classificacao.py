@@ -34,3 +34,28 @@ class Classificacao(unittest.TestCase):
         ultima, inter = cl.fala_propria_antes(CFG, msgs, 3)
         self.assertEqual((ultima, inter), (msgs[2]["ocorridaEm"], "a2"))
         self.assertEqual(cl.fala_propria_antes(CFG, msgs, 0), (None, None))
+
+
+class MencaoDesconhecida(unittest.TestCase):
+    def test_numero_fora_de_persona_tokens_e_desconhecido(self):
+        from atento.classificacao import mencoes_desconhecidas
+        cfg = {**CFG, "persona_tokens": ["5500000000001"]}
+        self.assertEqual(mencoes_desconhecidas(cfg, "oi @5500000000002 tudo bem?"), ["5500000000002"])
+
+    def test_numero_da_persona_nao_e_desconhecido(self):
+        from atento.classificacao import mencoes_desconhecidas
+        cfg = {**CFG, "persona_tokens": ["5500000000001"]}
+        self.assertEqual(mencoes_desconhecidas(cfg, "@5500000000001 oi"), [])
+
+    def test_dois_numeros_saem_na_ordem_e_sem_repetir(self):
+        from atento.classificacao import mencoes_desconhecidas
+        texto = "@5500000000002 e @5500000000003 e de novo @5500000000002"
+        self.assertEqual(mencoes_desconhecidas(CFG, texto), ["5500000000002", "5500000000003"])
+
+    def test_menos_de_seis_digitos_nao_e_mencao(self):
+        from atento.classificacao import mencoes_desconhecidas
+        self.assertEqual(mencoes_desconhecidas(CFG, "@123 @45678"), [])
+
+    def test_texto_vazio_ou_ausente(self):
+        from atento.classificacao import mencoes_desconhecidas
+        self.assertEqual((mencoes_desconhecidas(CFG, None), mencoes_desconhecidas(CFG, "")), ([], []))

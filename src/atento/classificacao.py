@@ -40,3 +40,16 @@ def tipo_de_provocacao(cfg, msgs, i):
             and 0 < m["ocorridaEm"] - ultima <= cfg["continuacao_min"] * 60000):
         return "continuacao"
     return None
+
+
+MENCAO = re.compile(r"@(\d{6,})")
+
+
+def mencoes_desconhecidas(cfg, texto):
+    """Números mencionados (`@` e seis dígitos ou mais) que não estão em `persona_tokens`, sem repetir, na ordem
+    em que aparecem. Qualquer um serve de pista: com `persona_tokens` errado, a menção à Persona é uma delas."""
+    achados = []
+    for numero in MENCAO.findall(texto or ""):
+        if numero not in cfg["persona_tokens"] and numero not in achados:
+            achados.append(numero)
+    return achados

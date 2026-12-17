@@ -7,3 +7,7 @@ class ErroAtento(RuntimeError):
 
 class ErroMarcadorExpirado(ErroAtento):
     """O malote não reconhece mais o marcador do Cursor."""
+
+
+class ErroEnvioPermanente(ErroAtento):
+    """O malote recusou o pedido de Envio por uma causa que repetir não cura (invocação, credencial, uso da API)."""
