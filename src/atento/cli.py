@@ -20,7 +20,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         try:
-            cfg = configuracao.carregar_do_diretorio(a.diretorio or configuracao.diretorio_de_configuracao())
+            diretorio = a.diretorio or configuracao.diretorio_de_configuracao()
+            entradas = configuracao.listar_grupos(diretorio)
+            if len(entradas) > 1:  # até a task que percorre vários Grupos
+                raise ErroAtento(f"esta versão atende um Grupo por diretório; há {len(entradas)} em {diretorio}")
+            if entradas[0]["erro"]:
+                raise entradas[0]["erro"]
+            cfg = entradas[0]["cfg"]
         except ErroAtento:
             if est.parada_presente(est.arquivo_de_parada_global()):  # a Parada global vence o erro de configuração
                 print("parado=emergencia")

@@ -1,6 +1,7 @@
 """Configuração de um Grupo: um arquivo TOML por Grupo, num diretório de configuração."""
 import glob
 import os
+import re
 import tomllib
 
 from .erros import ErroAtento
@@ -10,10 +11,15 @@ PADROES = {
     "max_candidatas_por_lote": 3, "max_chars": 700, "fala_propria_por_direcao": True,
     "espera_do_modelo_s": 40, "prazo_total_s": 100, "modo": "default", "retencao_trilha_dias": 30,
     "ambiente": {}, "enviar": False, "max_respostas_hora": 6,
+    "gatilhos": ["marcacao", "citacao", "nome", "continuacao"],
 }
 OBRIGATORIOS = ["nome", "conversa_id", "endereco", "persona_nome", "persona_tokens", "persona_autores",
-                "nome_regex", "apresentacao", "fuso_horas", "pasta", "regras", "workspace", "provider",
-                "modelo"]
+                "apresentacao", "fuso_horas", "pasta", "regras", "workspace", "provider", "modelo"]
+CHAVES_CONHECIDAS = set(PADROES) | set(OBRIGATORIOS) | {"configuracao_envio", "nome_regex"}
+GATILHOS = ("marcacao", "citacao", "nome", "continuacao")
+NOME_DO_ARQUIVO_GLOBAL = "atento.toml"
+CHAVES_GLOBAIS = {"max_respostas_hora_total"}
+TETO_TOTAL_PADRAO = 12
 
 
 def diretorio_de_configuracao():
@@ -24,25 +30,69 @@ def diretorio_de_configuracao():
     return os.path.join(base, "atento")
 
 
-def carregar_configuracao(caminho):
-    """Configuração do Grupo com os padrões por baixo. Campo obrigatório faltando levanta ErroAtento."""
+def _ler(caminho):
     try:
         with open(caminho, "rb") as f:
-            cfg = {**PADROES, **tomllib.load(f)}
-    except (OSError, tomllib.TOMLDecodeError) as e:
+            return tomllib.load(f)
+    except (OSError, ValueError) as e:  # ValueError: TOML malformado e arquivo que não é UTF-8
         raise ErroAtento(f"configuração ilegível em {caminho}: {type(e).__name__}")
+
+
+def _validar(bruto):
+    """Configuração do Grupo com os padrões por baixo. Qualquer defeito levanta ErroAtento, dizendo qual."""
+    cfg = {**PADROES, **bruto}
     faltam = [k for k in OBRIGATORIOS if k not in cfg]
     if faltam:
         raise ErroAtento(f"configuração sem: {', '.join(faltam)}")
+    desconhecidas = sorted(set(bruto) - CHAVES_CONHECIDAS)
+    if desconhecidas:
+        raise ErroAtento(f"configuração com chave desconhecida: {', '.join(desconhecidas)}")
+    _validar_nome(cfg)
     _validar_envio(cfg)
+    _validar_perfil(cfg)
     return cfg
+
+
+def carregar_configuracao(caminho):
+    """Configuração do Grupo com os padrões por baixo. Defeito levanta ErroAtento."""
+    return _validar(_ler(caminho))
+
+
+def _validar_nome(cfg):
+    """O `nome` vira pasta de estado e arquivo de Parada: tem de ser texto, sem separador, sem ponto no início
+    (os arquivos do contador ficam na mesma pasta com nome que começa com ponto) e diferente de PARAR."""
+    nome = cfg["nome"]
+    if not isinstance(nome, str) or not nome.strip():
+        raise ErroAtento("`nome` deve ser um texto não vazio")
+    if "/" in nome or "\\" in nome or nome.startswith("."):
+        raise ErroAtento("`nome` não pode ter separador de caminho nem começar com ponto")
+    if nome.casefold() == "parar":
+        raise ErroAtento("`nome` não pode ser PARAR: é o nome do arquivo da Parada de Emergência")
+
+
+def _validar_perfil(cfg):
+    """O Perfil de Disparo: lista dos Gatilhos ligados. `nome_regex` só é exigida (e conferida) com `nome` ligado."""
+    g = cfg["gatilhos"]
+    if not isinstance(g, list) or not g or any(not isinstance(x, str) for x in g):
+        raise ErroAtento(f"`gatilhos` deve ser uma lista não vazia de: {', '.join(GATILHOS)}")
+    for x in g:
+        if x not in GATILHOS:
+            raise ErroAtento(f"`gatilhos` com valor desconhecido: {x}")
+    if len(set(g)) != len(g):
+        raise ErroAtento("`gatilhos` com valor repetido")
+    if "nome" in g:
+        expressao = cfg.get("nome_regex")
+        if not isinstance(expressao, str) or not expressao:
+            raise ErroAtento("com o Gatilho `nome` ligado, `nome_regex` é obrigatória")
+        try:
+            re.compile(expressao)
+        except re.error:
+            raise ErroAtento("`nome_regex` não é uma expressão válida")
 
 
 def _validar_envio(cfg):
     """O envio é um ato explícito: tipo errado aborta antes de ler qualquer coisa. Texto não vazio é
     verdadeiro em muita linguagem, e `enviar = "false"` ligaria o envio sem querer."""
-    if cfg["nome"] == "PARAR":
-        raise ErroAtento("`nome` não pode ser PARAR: é o nome do arquivo da Parada de Emergência")
     if not isinstance(cfg["enviar"], bool):
         raise ErroAtento("`enviar` deve ser true ou false, sem aspas")
     teto = cfg["max_respostas_hora"]
@@ -53,11 +103,43 @@ def _validar_envio(cfg):
         raise ErroAtento("`enviar = true` exige `configuracao_envio`, a Configuração do malote que envia")
 
 
-def carregar_do_diretorio(diretorio):
-    """Neste ciclo o diretório tem exatamente um Grupo."""
-    arquivos = sorted(glob.glob(os.path.join(diretorio, "*.toml")))
+def carregar_global(diretorio):
+    """O arquivo global (`atento.toml`), opcional: hoje só o teto do Limite Total. Sem ele vale o padrão."""
+    caminho = os.path.join(diretorio, NOME_DO_ARQUIVO_GLOBAL)
+    if not os.path.exists(caminho):
+        return {"max_respostas_hora_total": TETO_TOTAL_PADRAO}
+    bruto = _ler(caminho)
+    desconhecidas = sorted(set(bruto) - CHAVES_GLOBAIS)
+    if desconhecidas:
+        dica = " (é o arquivo global; um Grupo com esse nome de arquivo precisa ser renomeado)" if "nome" in bruto else ""
+        raise ErroAtento(f"{NOME_DO_ARQUIVO_GLOBAL} com chave desconhecida: {', '.join(desconhecidas)}{dica}")
+    cfg = {"max_respostas_hora_total": TETO_TOTAL_PADRAO, **bruto}
+    teto = cfg["max_respostas_hora_total"]
+    if isinstance(teto, bool) or not isinstance(teto, int) or teto < 1:
+        raise ErroAtento("`max_respostas_hora_total` deve ser um inteiro maior que zero")
+    return cfg
+
+
+def listar_grupos(diretorio):
+    """Os Grupos do diretório, na ordem alfabética do nome do arquivo. Cada entrada traz `arquivo`, `cfg` (ou None),
+    `bruto` (o que o arquivo tinha, para a conferência de conflitos) e `erro` (ou None). Erro de um arquivo é daquele
+    Grupo: os outros seguem."""
+    arquivos = [a for a in sorted(glob.glob(os.path.join(diretorio, "*.toml")))
+                if os.path.basename(a) != NOME_DO_ARQUIVO_GLOBAL]
     if not arquivos:
-        raise ErroAtento(f"nenhuma configuração de Grupo em {diretorio}")
-    if len(arquivos) > 1:
-        raise ErroAtento(f"esta versão atende um Grupo por diretório; há {len(arquivos)} em {diretorio}")
-    return carregar_configuracao(arquivos[0])
+        dica = (f" ({NOME_DO_ARQUIVO_GLOBAL} é o arquivo global, não um Grupo: renomeie o arquivo do Grupo)"
+                if os.path.exists(os.path.join(diretorio, NOME_DO_ARQUIVO_GLOBAL)) else "")
+        raise ErroAtento(f"nenhuma configuração de Grupo em {diretorio}{dica}")
+    entradas = []
+    for a in arquivos:
+        nome = os.path.basename(a)
+        try:
+            bruto = _ler(a)
+        except ErroAtento as e:
+            entradas.append({"arquivo": nome, "cfg": None, "bruto": {}, "erro": e})
+            continue
+        try:
+            entradas.append({"arquivo": nome, "cfg": _validar(bruto), "bruto": bruto, "erro": None})
+        except ErroAtento as e:
+            entradas.append({"arquivo": nome, "cfg": None, "bruto": bruto, "erro": e})
+    return entradas

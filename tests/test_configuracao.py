@@ -42,20 +42,6 @@ class Configuracao(unittest.TestCase):
             else:
                 os.environ["ATENTO_HOME"] = antigo
 
-    def test_diretorio_com_um_grupo_so(self):
-        with tempfile.TemporaryDirectory() as d:
-            with self.assertRaises(ErroAtento):
-                cf.carregar_do_diretorio(d)
-            exemplo = open(os.path.join(RAIZ, "exemplos", "grupo.toml")).read()
-            for nome in ("a.toml", "b.toml"):
-                with open(os.path.join(d, nome), "w") as f:
-                    f.write(exemplo)
-            with self.assertRaises(ErroAtento) as ctx:
-                cf.carregar_do_diretorio(d)
-            self.assertIn("um Grupo por diretório", str(ctx.exception))
-            os.remove(os.path.join(d, "b.toml"))
-            self.assertEqual(cf.carregar_do_diretorio(d)["nome"], "grupo-exemplo")
-
 
 class ConfiguracaoDoEnvio(unittest.TestCase):
     def grupo(self, extra):

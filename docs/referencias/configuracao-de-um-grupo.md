@@ -22,6 +22,8 @@ Um arquivo TOML por Grupo, no diretório de configuração. Esta versão atende 
 | Estado e Trilha de Decisões | `$XDG_STATE_HOME/atento/<nome>/`, ou `~/.local/state/atento/<nome>/` |
 | Os dois, juntos | `$ATENTO_HOME/configuracao/` e `$ATENTO_HOME/estado/<nome>/`, quando `ATENTO_HOME` está definida |
 
+Chave que o Atento não conhece (por exemplo `gatilho`, escrita errada) aborta o Grupo, com o nome da chave no erro.
+
 O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligado, guarda também o texto da Resposta decidida, só até o pedido de Envio ser aceito. A Trilha guarda o texto da Resposta proposta e a pergunta, é só do usuário (permissão 0600) e fica fora do log.
 
 ## Chaves obrigatórias
@@ -34,7 +36,7 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 | `persona_nome` | Nome da Persona, usado no pedido ao modelo. |
 | `persona_tokens` | Números que, depois de `@`, marcam a Persona. O número que o WhatsApp escreve numa menção pode ser o telefone ou um identificador de conta de 15 dígitos, e pode não ser o que você espera: copie de uma menção real à Persona no próprio grupo. Menção com número que não está aqui não provoca a Persona, e o Tick não avisa. |
 | `persona_autores` | Identificadores de autor que são a Persona. |
-| `nome_regex` | Expressão que reconhece o nome da Persona numa mensagem. |
+| `nome_regex` | Expressão que reconhece o nome da Persona numa mensagem. Só é exigida (e conferida) com o Gatilho `nome` ligado. |
 | `apresentacao` | Primeira frase do pedido ao modelo. |
 | `fuso_horas` | Diferença para UTC, usada nas horas do pedido (por exemplo, `-3`). |
 | `workspace` | Identificador do workspace do Paseo onde o modelo roda. |
@@ -47,6 +49,7 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 
 | Chave | Padrão | O que faz |
 |---|---|---|
+| `gatilhos` | os quatro | Perfil de Disparo: a lista dos Gatilhos que valem neste Grupo, entre `marcacao`, `citacao`, `nome` e `continuacao`. Lista vazia, valor desconhecido ou repetido aborta o Grupo. |
 | `fala_propria_por_direcao` | `true` | Mensagem enviada pela conta lida é fala da Persona. |
 | `continuacao_min` | 5 | Minutos em que uma pergunta logo depois de uma fala da Persona vale como continuação. |
 | `debounce_s` | 45 | Segundos que uma mensagem espera antes de ser avaliada. |

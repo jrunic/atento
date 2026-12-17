@@ -11,6 +11,9 @@ nome_regex = '\bpersona\b'
 apresentacao = "Você é a Persona, assistente do grupo."
 fuso_horas = -3
 
+# Perfil de Disparo: quais Gatilhos valem neste Grupo. Sem a chave valem os quatro.
+# gatilhos = ["marcacao", "citacao", "nome", "continuacao"]
+
 # Workspace do Grupo: `workspace` é o identificador do Paseo; `pasta` é onde ficam as regras e o contexto
 workspace = "workspace-exemplo"
 pasta = "/caminho/para/a/pasta-do-grupo"
