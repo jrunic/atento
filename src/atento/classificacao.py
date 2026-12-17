@@ -1,6 +1,8 @@
 """Gatilhos: por que uma mensagem provoca a Persona. Funções puras."""
 import re
 
+GATILHOS_DO_PERFIL = ("marcacao", "citacao", "nome", "continuacao")
+
 
 def e_propria(cfg, m):
     """Fala da Persona. Quando a leitura é pelo acervo dela, a fala é a mensagem enviada."""
@@ -24,17 +26,21 @@ def fala_propria_antes(cfg, msgs, i):
 
 
 def tipo_de_provocacao(cfg, msgs, i):
-    """Por que msgs[i] provoca a Persona (marcacao, citacao, nome, continuacao), ou None."""
+    """Por que msgs[i] provoca a Persona (marcacao, citacao, nome, continuacao), ou None. Só avalia os Gatilhos
+    do Perfil de Disparo do Grupo (`gatilhos`; sem a chave, os quatro), na precedência fixa desta lista."""
+    ligados = cfg.get("gatilhos", GATILHOS_DO_PERFIL)
     m = msgs[i]
     texto = m.get("conteudo") or ""
-    if any(f"@{tok}" in texto for tok in cfg["persona_tokens"]):
+    if "marcacao" in ligados and any(f"@{tok}" in texto for tok in cfg["persona_tokens"]):
         return "marcacao"
     c = m.get("citacao")
-    if c and (c.get("autorId") in cfg["persona_autores"]
-              or (cfg.get("fala_propria_por_direcao") and c.get("direcao") == "enviada")):
+    if "citacao" in ligados and c and (c.get("autorId") in cfg["persona_autores"]
+                                       or (cfg.get("fala_propria_por_direcao") and c.get("direcao") == "enviada")):
         return "citacao"
-    if re.search(cfg["nome_regex"], texto, re.I):
+    if "nome" in ligados and re.search(cfg["nome_regex"], texto, re.I):
         return "nome"
+    if "continuacao" not in ligados:
+        return None
     ultima, interlocutor = fala_propria_antes(cfg, msgs, i)
     if (texto and ultima and interlocutor == m.get("autorId")
             and 0 < m["ocorridaEm"] - ultima <= cfg["continuacao_min"] * 60000):
