@@ -29,7 +29,7 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 
 - **Grupo** (raiz): configuração mais estado.
 - Configuração: identidade do Grupo no malote, Persona, Perfil de Disparo, Workspace do Grupo, Limite do Grupo, janela, Debounce, idade máxima.
-- Estado, só com ids e nunca texto de mensagem: Cursor (o marcador do Diário de Chegadas do malote e o instante em que foi gravado), ids a avaliar, mensagens já vistas, tentativas por Candidata, instantes dos envios da última hora, Decisões gravadas e envios a confirmar.
+- Estado, sem texto de mensagem do Grupo: Cursor (o marcador do Diário de Chegadas do malote e o instante em que foi gravado), ids a avaliar, mensagens já vistas, tentativas por Candidata, instantes dos Envios da última hora, identificadores dos Envios já pedidos, Envios a confirmar, mensagens que já tiveram Resposta (por 24 horas, com o destino dela) e a marca de retomada depois de uma parada. As Respostas decididas e ainda sem pedido de Envio guardam também o texto da Resposta, só até o pedido ser aceito.
 
 **Invariantes**
 
@@ -41,6 +41,8 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - O número de Respostas na última hora não passa do Limite do Grupo.
 - O Envio de uma Candidata tem identificador derivado da mensagem; repetir não duplica.
 - Em Dry-run, o estado marca as Candidatas como vistas: ao ligar o envio, o que foi ensaiado não é enviado depois.
+- A edição de uma mensagem que já tem Resposta com pedido de Envio, ou com Resposta descartada, é ignorada e registrada. A edição de uma mensagem cuja Resposta decidida ainda não foi pedida troca a Resposta pela do texto novo.
+- A Parada de Emergência, global ou do Grupo, vale no início do Tick, antes da consulta ao modelo e antes de cada Envio. O primeiro Tick sem parada, depois de uma, recomeça do presente: descarta o que chegou antes dele e as Respostas decididas e ainda sem pedido.
 
 **Ciclo de vida**: configurado → vigiado a cada Tick → Candidata → Lote → Decisão → Resposta enviada ou Silêncio.
 
@@ -61,9 +63,9 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 
 ### executar-tick
 - **Ator:** sistema (agendador de quem instala) ou humano.
-- **Entrada:** configuração de todos os Grupos; opção de enviar (desligada por padrão).
+- **Entrada:** configuração de todos os Grupos. O envio de um Grupo liga pela chave `enviar` da configuração dele (desligada por padrão); o comando não tem opção de enviar.
 - **Saída:** por Grupo, contagem de Candidatas, Respostas, Silêncios e descartes; código de saída.
-- **Regras:** com a Parada de Emergência presente, sai com 0 sem enviar e sem chamar o modelo, e registra `parado=emergencia`. Sem Candidata não chama o modelo. Falha da chamada ao modelo ou do envio sai com código diferente de 0 e motivo no erro padrão. Cada Grupo falha isolado dos demais.
+- **Regras:** com a Parada de Emergência presente (um arquivo global ou um do Grupo), sai com 0 sem ler o Diário, sem enviar e sem chamar o modelo, e imprime `parado=emergencia`. Sem Candidata não chama o modelo. Falha da chamada ao modelo ou do envio sai com código diferente de 0 e motivo no erro padrão. Cada Grupo falha isolado dos demais.
 - **Não-funcionais:** Padrão. Idempotência é pelo identificador do Envio. Não há concorrência de edição: dois Ticks simultâneos são impedidos por trava de quem agenda.
 
 ### classificar-provocacao
@@ -91,14 +93,14 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - **Ator:** sistema.
 - **Entrada:** Lote e Decisão.
 - **Saída:** Respostas aprovadas e recusas com motivo.
-- **Regras:** recusa Ref fora das Candidatas, Ref repetida, texto vazio ou acima do máximo de caracteres, e texto que pareça CPF.
+- **Regras:** recusa Ref fora das Candidatas, Ref repetida, texto vazio ou acima do máximo de caracteres, texto que pareça CPF e texto que comece com `--` (o cliente do malote o leria como outra flag).
 - **Não-funcionais:** Padrão. Função pura.
 
 ### enviar-resposta
 - **Ator:** sistema.
 - **Entrada:** Resposta aprovada.
 - **Saída:** Envio confirmado, pendente ou falho.
-- **Regras:** respeita Limite do Grupo e Limite Total e a Parada de Emergência antes de cada Envio. Confere o estado do Envio no malote; `falhou`, ou pendente além do prazo, é erro do Tick. O texto decidido é gravado antes do Envio, para uma nova tentativa reenviar o mesmo texto.
+- **Regras:** antes de cada Envio, na ordem: Resposta já pedida pula, Parada de Emergência, Limite do Grupo (o Limite Total é do ciclo 3). A Candidata sem vaga no Limite do Grupo nem vai ao modelo. O Envio leva um identificador derivado do endereço do Grupo e da mensagem. Depois do pedido, confere o estado do Envio no malote: `falhou`, ou pendente há mais de 10 minutos, é erro do Tick (e o pendente pode ainda sair: o malote o retém e o Atento não o cancela). O texto decidido é gravado antes do Envio, para uma nova tentativa reenviar o mesmo texto, com o mesmo identificador e sem nova consulta ao modelo. Falha que repetir não cura descarta a Resposta.
 - **Não-funcionais:** Padrão.
 
 ### repetir-dia

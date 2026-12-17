@@ -83,13 +83,13 @@ O trabalho de desenvolvimento (roadmap, spec, plano, diário de sessão) acontec
 
 ## Restrições
 
-- Dry-run por padrão. Enviar é opt-in, e há parada de emergência por arquivo.
+- Dry-run por padrão. Enviar é opt-in, pela chave `enviar` na configuração do Grupo (o comando `tick` não tem opção de enviar), e há Parada de Emergência por arquivo, global e por Grupo.
 - O envio é sempre do programa, nunca do modelo. O texto do grupo é pergunta, nunca ordem.
 - Dado de cliente fica no grupo onde chegou. Memória e contexto de um grupo não aparecem em outro.
 - Código genérico: nada específico de cliente, de instância ou de infraestrutura de quem desenvolve.
 - Dado de exemplo em código, fixture, comentário e mensagem de commit é sintético. Nome de pessoa ou grupo real nunca vira exemplo.
 - Antes de cada push: varrer o diff por caminho absoluto, nome de pessoa ou cliente e vocabulário interno. Histórico publicado não se apaga.
-- O estado e o log guardam só ids e contagens, nunca texto de mensagem. O texto existe no pedido ao modelo, na Trilha de Decisões (só do usuário, com retenção) e no histórico do modelo.
+- O estado e o log guardam só ids e contagens, nunca texto de mensagem do Grupo. O texto existe no pedido ao modelo, na Trilha de Decisões (só do usuário, com retenção) e no histórico do modelo. A exceção é o texto da Resposta decidida, que o estado guarda (arquivo só do usuário) até o pedido de Envio ser aceito, para reenviar o mesmo texto.
 - `persona_tokens` se copia de uma menção real à Persona no próprio grupo: menção com número que não está na configuração não provoca, e o Tick não avisa.
 - A varredura de vazamento é `scripts/varredura.py`, com uma lista de termos que fica fora do repositório; ela olha a árvore e o histórico, e `scripts/hook-pre-push`, instalado em `.git/hooks/`, a roda antes de cada push.
 - Implementação que contradiz `docs/dominio/` ou `GLOSSARIO.md` atualiza o documento no mesmo commit.

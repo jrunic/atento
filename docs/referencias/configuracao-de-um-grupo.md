@@ -22,7 +22,7 @@ Um arquivo TOML por Grupo, no diretório de configuração. Esta versão atende 
 | Estado e Trilha de Decisões | `$XDG_STATE_HOME/atento/<nome>/`, ou `~/.local/state/atento/<nome>/` |
 | Os dois, juntos | `$ATENTO_HOME/configuracao/` e `$ATENTO_HOME/estado/<nome>/`, quando `ATENTO_HOME` está definida |
 
-O estado guarda só ids, nunca o texto das mensagens. A Trilha guarda o texto da Resposta proposta e a pergunta, é só do usuário (permissão 0600) e fica fora do log.
+O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligado, guarda também o texto da Resposta decidida, só até o pedido de Envio ser aceito. A Trilha guarda o texto da Resposta proposta e a pergunta, é só do usuário (permissão 0600) e fica fora do log.
 
 ## Chaves obrigatórias
 
@@ -55,10 +55,22 @@ O estado guarda só ids, nunca o texto das mensagens. A Trilha guarda o texto da
 | `max_msgs` | 40 | Mensagens da Janela. |
 | `max_candidatas_por_lote` | 3 | Candidatas por chamada ao modelo. |
 | `max_chars` | 700 | Tamanho máximo de uma Resposta. |
+| `enviar` | `false` | Liga o envio deste Grupo. É o único interruptor: o comando `tick` não tem opção de enviar. Tem de ser `true` ou `false` sem aspas; qualquer outro valor aborta o Tick. |
+| `configuracao_envio` | (nenhuma) | Apelido da Configuração do malote que envia. Obrigatória com `enviar = true`. |
+| `max_respostas_hora` | 6 | Limite do Grupo: Envios por hora. A Candidata sem vaga nem vai ao modelo, e o descarte fica na Trilha. |
 | `modo` | `default` | Modo de permissão repassado ao `paseo run`. |
 | `espera_do_modelo_s` | 40 | Espera máxima pelo modelo. |
 | `prazo_total_s` | 100 | Prazo do Tick inteiro. Estourou, sai com erro. |
 | `retencao_trilha_dias` | 30 | Dias que a Trilha guarda texto de terceiros. |
+
+## Arquivos da Parada de Emergência
+
+| Arquivo | Para quê |
+|---|---|
+| `PARAR` na pasta de estado do Atento (a que contém as pastas dos Grupos) | Para todos os Grupos |
+| `PARAR` na pasta de estado do Grupo | Para só aquele Grupo |
+
+O conteúdo não importa: vale a existência. Como parar e religar: `docs/guias/parar-o-atento.md`. `PARAR` não pode ser o `nome` de um Grupo.
 
 ## Tabela `[ambiente]`
 

@@ -25,6 +25,11 @@ modo = "default"
 [ambiente]
 EXEMPLO_SEM_FERRAMENTAS = "1"
 
+# Envio: desligado por padrão. É a única chave que liga o envio. Ligue só depois de conferir a Trilha em dry-run.
+# enviar = false
+# configuracao_envio = "apelido-da-configuracao-do-malote"   # obrigatória com enviar = true
+# max_respostas_hora = 6
+
 # Valores abaixo são os padrões; descomente para mudar
 # debounce_s = 45
 # max_idade_min = 20

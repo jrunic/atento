@@ -89,7 +89,7 @@ O ponto do Diário de Chegadas do malote até onde um Grupo já foi lido: um mar
 *Evitar*: checkpoint, offset.
 
 **Limite do Grupo**:
-O máximo de Respostas por hora de um Grupo.
+O máximo de Respostas por hora de um Grupo (chave `max_respostas_hora`). A Candidata além das vagas nem vai ao modelo.
 *Evitar*: cota, rate limit.
 
 **Limite Total**:
@@ -97,7 +97,7 @@ O máximo de Respostas por hora somando todos os Grupos. Contador compartilhado,
 *Evitar*: limite global, teto geral.
 
 **Parada de Emergência**:
-Arquivo que, presente, faz o Tick sair sem enviar e sem chamar o modelo. Vale antes de cada envio.
+Arquivo que, presente, faz o Tick sair sem ler o malote, sem enviar e sem chamar o modelo. Há um global, que para todos os Grupos, e um por Grupo. Vale no início do Tick, antes da consulta ao modelo e antes de cada Envio. Ao religar, o Atento recomeça do presente.
 *Evitar*: kill switch, pausa.
 
 **Dry-run**:
@@ -109,6 +109,14 @@ Modo padrão: decide e registra o que enviaria, mas não envia. Enviar é opt-in
 **Trilha de Decisões**:
 O registro, só do usuário e fora do log do job, do que a Persona teria respondido e do que calou, para conferir o dry-run.
 *Evitar*: log de decisões, histórico.
+
+**Resposta decidida**:
+Resposta aprovada pela validação cujo pedido de Envio ainda não foi aceito pelo malote. O texto fica guardado no estado, só até o pedido ser aceito ou a Resposta ser descartada.
+*Evitar*: fila, rascunho.
+
+**Menção desconhecida**:
+Menção `@número` numa mensagem avaliada cujo número não está em `persona_tokens`. A Trilha registra o evento, porque com `persona_tokens` errado a Persona fica muda sem aviso.
+*Evitar*: menção inválida.
 
 **Envio**:
 O pedido de envio ao malote, com identificador derivado da mensagem provocadora, de modo que repetir o pedido não duplica a mensagem.

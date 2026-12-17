@@ -12,7 +12,7 @@ tags: [guia, dry-run]
 
 # Primeiro Tick em dry-run
 
-O dry-run decide e registra. Não envia nada. Esta versão não tem caminho de envio.
+O dry-run decide e registra. Não envia nada. O envio só liga com `enviar = true` na configuração do Grupo, e esta configuração de exemplo o deixa desligado.
 
 ## Antes
 
@@ -53,4 +53,4 @@ O timer do systemd já não inicia a unidade que ainda está rodando. O prazo to
 
 ## Parar
 
-Para parar, tire o `tick` do agendador. Esta versão não envia, então não há nada a desligar no Grupo.
+Para parar, tire o `tick` do agendador, ou crie o arquivo da Parada de Emergência (veja `parar-o-atento.md`). Para desligar o envio de um Grupo, tire `enviar = true` da configuração dele.
