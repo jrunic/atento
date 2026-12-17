@@ -16,5 +16,25 @@ case "$1" in
         if [ -n "$STUB_CHEGADAS_RC" ]; then echo "Marcador expirado: o Diário não garante mais esse Marcador." >&2; exit "$STUB_CHEGADAS_RC"; fi
         if [ -n "$STUB_CHEGADAS" ]; then cat "$STUB_CHEGADAS"; else echo '{"chegadas": [], "proximo": "m1", "ultima": true}'; fi ;;
     esac ;;
+  enviar)
+    # estrito como o malote real: conta explícita, endereço, identificador em formato UUID e texto
+    case "$*" in *"--configuracao "*"--para "*"--identificador "*"--texto "*) ;; *) echo "uso errado" >&2; exit 6 ;; esac
+    ident=$(echo "$*" | sed -E 's/.*--identificador ([^ ]+) .*/\1/')
+    texto=$(echo "$*" | sed -E 's/.*--texto //')
+    echo "$ident" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' || { echo "identificador" >&2; exit 6; }
+    if [ -n "$STUB_ENVIAR_RC" ]; then echo "falha simulada com texto secreto" >&2; exit "$STUB_ENVIAR_RC"; fi
+    envios="${STUB_ENVIOS:-$STUB_LOG.envios}"
+    if grep -q "^$ident|" "$envios" 2>/dev/null; then
+      # o mesmo identificador com o mesmo conteúdo não cria segundo Envio; com conteúdo diferente é recusado (409)
+      grep -qxF "$ident|$texto" "$envios" || { echo "conflito" >&2; exit 6; }
+    else
+      echo "$ident|$texto" >> "$envios"
+    fi
+    echo "Envio pedido" ;;
+  envio)
+    case "$2" in
+      estado) echo "{\"id\": \"e1\", \"identificador\": \"$3\", \"estado\": \"${STUB_ESTADO_DO_ENVIO:-enviado}\", \"tentativas\": 1}" ;;
+      *) echo "{}" ;;
+    esac ;;
   *) echo "{}" ;;
 esac

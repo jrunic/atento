@@ -12,13 +12,14 @@ import tempfile
 import time
 
 from . import estado as est
-from .erros import ErroAtento, ErroMarcadorExpirado
+from .erros import ErroAtento, ErroEnvioPermanente, ErroMarcadorExpirado
 
 TIMEOUT_MALOTE_S = 25
 LIMITE_JANELA = 500
 LIMITE_PAGINA_DIARIO = 500
 NOMES_TTL_S = 12 * 3600
 CODIGO_MARCADOR_EXPIRADO = 8  # o malote distingue o marcador expirado (410) com este código de saída
+CODIGOS_PERMANENTES = (2, 3, 6)  # invocação errada, credencial recusada, uso errado da API: repetir não cura
 
 
 class Prazo:
@@ -166,7 +167,18 @@ class Reais:
         return est.parada_presente(est.arquivo_de_parada_global()) or est.parada_presente(est.arquivo_de_parada(self.cfg))
 
     def enviar(self, identificador, texto):
-        raise ErroAtento("o Envio ainda não está ligado neste passo")
+        """Pede o Envio ao malote, com o identificador que torna repetir seguro. Falha que repetir não cura
+        (invocação errada, credencial recusada, uso errado da API, inclusive identificador recusado) é permanente;
+        o resto, inclusive tempo esgotado, é transitório. O erro leva o código de saída, nunca a saída do malote."""
+        r = self._rodar(["malote", "enviar", "--configuracao", self.cfg["configuracao_envio"],
+                         "--para", self.cfg["endereco"], "--identificador", identificador, "--texto", texto],
+                        TIMEOUT_MALOTE_S)
+        if r.returncode in CODIGOS_PERMANENTES:
+            raise ErroEnvioPermanente(f"malote enviar saiu {r.returncode}")
+        if r.returncode != 0:
+            raise ErroAtento(f"malote enviar saiu {r.returncode}")
 
     def confirmar(self, identificador):
-        raise ErroAtento("a confirmação do Envio ainda não está ligada neste passo")
+        """Estado do Envio no malote. Saída 0 de `enviar` só diz que o pedido entrou."""
+        d = self._malote("envio", "estado", identificador)
+        return str(d.get("estado", "desconhecido")) if isinstance(d, dict) else "desconhecido"

@@ -93,6 +93,8 @@ def validar(cfg, plano, decisao):
             recusadas.append((r["ref"], "texto vazio ou longo demais"))
         elif CPF.search(texto):
             recusadas.append((r["ref"], "parece CPF"))
+        elif texto.startswith("--"):  # o cliente do malote lê um valor que começa com `--` como outra flag
+            recusadas.append((r["ref"], "texto começa com --"))
         else:
             vistos.add(m["id"])
             ok.append((m, texto))

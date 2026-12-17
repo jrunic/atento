@@ -31,6 +31,12 @@ class Validacao(unittest.TestCase):
         ok, rec = self.v([self.r(9, "ok")])
         self.assertEqual(rec[0][1], "ref fora das candidatas")
 
+    def test_texto_que_comeca_com_dois_hifens_e_recusado_mas_lista_com_um_hifen_passa(self):
+        ok, rec = self.v([self.r(2, "--oi")])
+        self.assertEqual((ok, rec[0][1]), ([], "texto começa com --"))
+        ok, rec = self.v([self.r(2, "- um item")])
+        self.assertEqual((len(ok), rec), (1, []))
+
     def test_ref_repetida(self):
         ok, rec = self.v([self.r(2, "a"), self.r(2, "b")])
         self.assertEqual((len(ok), rec[0][1]), (1, "ref repetida"))
