@@ -18,7 +18,7 @@ Vigia grupos de WhatsApp e só aciona um modelo quando a mensagem é com ele. A 
 ## Stack
 
 - **Linguagem:** Python 3, só biblioteca padrão. Compatível com 3.12 e 3.14.
-- **Dependência externa:** o malote, só pela interface pública de linha de comando, atrás de um adaptador. O repo declara a versão mínima.
+- **Dependência externa:** o malote, só pela interface pública de linha de comando, atrás de um adaptador. O repo declara a versão mínima. Do Paseo usa `run`, `ls`, `agent archive` e `workspace ls --background --json` (medido na 0.19.3): sem a listagem, nenhum Grupo roda.
 - **Banco:** nenhum. Estado em arquivos.
 - **Deploy:** instalação manual por quem usa. O repo não agenda nada: expõe o comando `tick`, e quem instala agenda (cron, timer do systemd ou outro).
 
@@ -85,7 +85,8 @@ O trabalho de desenvolvimento (roadmap, spec, plano, diário de sessão) acontec
 
 - Dry-run por padrão. Enviar é opt-in, pela chave `enviar` na configuração do Grupo (o comando `tick` não tem opção de enviar), e há Parada de Emergência por arquivo, global e por Grupo.
 - O envio é sempre do programa, nunca do modelo. O texto do grupo é pergunta, nunca ordem.
-- Dado de cliente fica no grupo onde chegou. Memória e contexto de um grupo não aparecem em outro.
+- Dado de cliente fica no grupo onde chegou. Memória e contexto de um grupo não aparecem em outro: cada Grupo tem pasta e workspace do Paseo só seus, e o Tick confere isso. O Atento não reconhece uma pasta de projeto real nem controla o contexto que o provider injeta no modelo: quem instala aponta `pasta` para uma pasta feita para o Grupo e confere o provider.
+- Chave de configuração desconhecida aborta o Grupo (e o arquivo global, o Tick). Conflito entre Grupos aborta o Tick; o erro de um Grupo não derruba os outros.
 - Código genérico: nada específico de cliente, de instância ou de infraestrutura de quem desenvolve.
 - Dado de exemplo em código, fixture, comentário e mensagem de commit é sintético. Nome de pessoa ou grupo real nunca vira exemplo.
 - Antes de cada push: varrer o diff por caminho absoluto, nome de pessoa ou cliente e vocabulário interno. Histórico publicado não se apaga.

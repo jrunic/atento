@@ -23,11 +23,11 @@ A Parada de Emergência é um arquivo. Presente, o Tick sai com código 0 sem le
 touch ~/.local/state/atento/PARAR
 ```
 
-Cada Tick parado imprime `parado=emergencia`. O Atento confere o arquivo no início do Tick, antes de consultar o modelo e antes de cada Envio, então vale mesmo num Tick que já está rodando. Vale também com o envio desligado.
+Com `PARAR` global, o Tick imprime `parado=emergencia` uma vez e todos os Grupos ficam parados. Com `PARAR` de um Grupo, só aquele para e imprime `parado=emergencia grupo=<nome>`; os outros Grupos seguem normalmente. O Atento confere o arquivo no início do Tick, antes de consultar o modelo e antes de cada Envio, então vale mesmo num Tick que já está rodando. Vale também com o envio desligado.
 
 ## Religar
 
-Apague o arquivo. O próximo Tick recomeça do presente: o que chegou antes dele não é avaliado, e as Respostas já decididas e ainda sem pedido de Envio são descartadas. A Trilha registra cada descarte com o motivo `retomada da parada`.
+Apague o arquivo. A retomada é por Grupo: o primeiro Tick sem parada daquele Grupo recomeça do presente: o que chegou antes dele não é avaliado, e as Respostas já decididas e ainda sem pedido de Envio são descartadas. A Trilha registra cada descarte com o motivo `retomada da parada`.
 
 ## O que a parada não alcança
 

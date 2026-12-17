@@ -1,0 +1,3 @@
+# Arquivo global do diretório de configuração (opcional). Não é um Grupo.
+# Limite Total: máximo de Envios por hora somando todos os Grupos que enviam. Sem este arquivo vale 12.
+max_respostas_hora_total = 12

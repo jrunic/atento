@@ -33,8 +33,9 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 
 **Invariantes**
 
-- Grupo cuja identidade lida diferir da configurada aborta o Tick.
+- Grupo cuja identidade lida diferir da configurada falha, e só ele: os outros Grupos seguem.
 - Estado e memória de um Grupo nunca são lidos ou gravados por outro.
+- Dois Grupos nunca repetem nome, endereço, conversa, workspace nem pasta (nem uma pasta dentro da outra). O workspace do Paseo de um Grupo tem como diretório a pasta dele.
 - Fala própria nunca é Candidata.
 - O Cursor gravado há mais que a idade máxima da Candidata reinicia pelo ponto de partida do Diário, sem ler o acúmulo. O reinício semeia os ids a avaliar com as mensagens ainda mais novas que a idade máxima e não vistas: o que chegou durante o intervalo parado e ainda pode ser respondido não se perde. Vale para o primeiro Tick e para o marcador expirado.
 - Candidata mais velha que a idade máxima não é respondida.
@@ -50,22 +51,23 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 
 **Entidades / Objetos de Valor**
 
-- **Contador compartilhado** (raiz): instantes das Respostas de todos os Grupos na última hora.
-- Teto por hora.
+- **Contador compartilhado** (raiz): instantes dos Envios cujo pedido o malote aceitou, de todos os Grupos, na última hora.
+- Teto por hora (`max_respostas_hora_total`, padrão 12, no arquivo global).
 
 **Invariantes**
 
-- A soma das Respostas de todos os Grupos na última hora não passa do teto.
-- Resposta descartada pelo teto é registrada no log com o Grupo e o motivo, e o Tick sai com código diferente de 0 uma vez por descarte, não a cada Tick enquanto o contador está cheio.
+- A soma dos Envios de todos os Grupos na última hora não passa do teto. Verificar o teto, pedir o Envio e registrar acontecem sob a trava do contador; só o pedido aceito gasta vaga.
+- Resposta decidida descartada pelo teto, ou Candidata que o teto deixa sem vaga antes da consulta, é registrada na Trilha (`limite total`) e no log com o Grupo, e o Tick sai com código diferente de 0 uma vez por descarte, não a cada Tick enquanto o contador está cheio.
+- Grupo em Dry-run não gasta o teto e não é cortado por ele.
 - Apagar o estado zera o contador. A garantia não cobre isso.
 
 ## Operações
 
 ### executar-tick
 - **Ator:** sistema (agendador de quem instala) ou humano.
-- **Entrada:** configuração de todos os Grupos. O envio de um Grupo liga pela chave `enviar` da configuração dele (desligada por padrão); o comando não tem opção de enviar.
+- **Entrada:** configuração de todos os Grupos e o arquivo global. O envio de um Grupo liga pela chave `enviar` da configuração dele (desligada por padrão); o comando não tem opção de enviar.
 - **Saída:** por Grupo, contagem de Candidatas, Respostas, Silêncios e descartes; código de saída.
-- **Regras:** com a Parada de Emergência presente (um arquivo global ou um do Grupo), sai com 0 sem ler o Diário, sem enviar e sem chamar o modelo, e imprime `parado=emergencia`. Sem Candidata não chama o modelo. Falha da chamada ao modelo ou do envio sai com código diferente de 0 e motivo no erro padrão. Cada Grupo falha isolado dos demais.
+- **Regras:** com a Parada de Emergência presente (um arquivo global ou um do Grupo), sai com 0 sem ler o Diário, sem enviar e sem chamar o modelo, e imprime `parado=emergencia`. Sem Candidata não chama o modelo. Falha da chamada ao modelo ou do envio sai com código diferente de 0 e motivo no erro padrão. Cada Grupo falha isolado dos demais (qualquer erro dentro de um Grupo é só dele); conflito entre Grupos e erro do arquivo global abortam o Tick. No início, depois da Parada, confere que o workspace do Paseo de cada Grupo é a pasta dele. Sai com código 1 se um Grupo falhou ou se o Limite Total descartou algo.
 - **Não-funcionais:** Padrão. Idempotência é pelo identificador do Envio. Não há concorrência de edição: dois Ticks simultâneos são impedidos por trava de quem agenda.
 
 ### classificar-provocacao
@@ -100,7 +102,7 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - **Ator:** sistema.
 - **Entrada:** Resposta aprovada.
 - **Saída:** Envio confirmado, pendente ou falho.
-- **Regras:** antes de cada Envio, na ordem: Resposta já pedida pula, Parada de Emergência, Limite do Grupo (o Limite Total é do ciclo 3). A Candidata sem vaga no Limite do Grupo nem vai ao modelo. O Envio leva um identificador derivado do endereço do Grupo e da mensagem. Depois do pedido, confere o estado do Envio no malote: `falhou`, ou pendente há mais de 10 minutos, é erro do Tick (e o pendente pode ainda sair: o malote o retém e o Atento não o cancela). O texto decidido é gravado antes do Envio, para uma nova tentativa reenviar o mesmo texto, com o mesmo identificador e sem nova consulta ao modelo. Falha que repetir não cura descarta a Resposta.
+- **Regras:** antes de cada Envio, na ordem: Resposta já pedida pula, Parada de Emergência, Limite do Grupo, Limite Total (a Resposta decidida mais velha que a idade máxima é descartada antes de todas, sem gastar vaga). A Candidata sem vaga no Limite do Grupo nem vai ao modelo. O Envio leva um identificador derivado do endereço do Grupo e da mensagem. Depois do pedido, confere o estado do Envio no malote: `falhou`, ou pendente há mais de 10 minutos, é erro do Tick (e o pendente pode ainda sair: o malote o retém e o Atento não o cancela). O texto decidido é gravado antes do Envio, para uma nova tentativa reenviar o mesmo texto, com o mesmo identificador e sem nova consulta ao modelo. Falha que repetir não cura descarta a Resposta.
 - **Não-funcionais:** Padrão.
 
 ### repetir-dia
@@ -126,5 +128,5 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 
 - Perfil de Disparo é um subconjunto dos quatro Gatilhos mais os parâmetros deles. Gatilho novo exige código.
 - O Limite Total é por hora, no mesmo modelo do Limite do Grupo.
-- Um Tick percorre todos os Grupos em sequência.
+- Um Tick percorre todos os Grupos em sequência, cada um com o seu prazo. A ordem é a do nome do arquivo de configuração.
 - O Diário de Chegadas do malote diz o que chegou, em ordem de gravação; o contexto e o texto vigente (edição incluída) vêm de uma leitura das mensagens recentes, feita só quando há o que avaliar. O Cursor só avança depois de a página ser processada, e a leitura que não chega ao fim do Diário aborta o Tick sem avançar o Cursor.

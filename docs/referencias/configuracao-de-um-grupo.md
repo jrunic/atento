@@ -12,7 +12,7 @@ tags: [referencia, configuracao]
 
 # Configuração de um Grupo
 
-Um arquivo TOML por Grupo, no diretório de configuração. Esta versão atende um Grupo por diretório. Um exemplo completo, com valores sintéticos, está em `exemplos/grupo.toml`.
+Um arquivo TOML por Grupo, no diretório de configuração. O `tick` percorre todos os Grupos do diretório, um por vez, na ordem alfabética do nome do arquivo, e o erro de um Grupo não impede os outros. Um arquivo opcional, `atento.toml`, guarda o Limite Total (seção abaixo) e não é um Grupo. Um exemplo completo, com valores sintéticos, está em `exemplos/`: `grupo.toml`, `segundo-grupo.toml` e `atento.toml` formam um diretório de configuração válido.
 
 ## Onde ficam os arquivos
 
@@ -30,7 +30,7 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 
 | Chave | O que é |
 |---|---|
-| `nome` | Nome do Grupo. Dá nome à pasta de estado e ao rótulo dos agentes. |
+| `nome` | Nome do Grupo. Dá nome à pasta de estado e ao rótulo dos agentes. Texto não vazio, sem `/` nem `\`, sem ponto no início e diferente de `PARAR`. |
 | `conversa_id` | Identificador da conversa no malote. |
 | `endereco` | Endereço do Grupo. Se a conversa lida tiver outro, o Tick aborta. |
 | `persona_nome` | Nome da Persona, usado no pedido ao modelo. |
@@ -39,8 +39,8 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 | `nome_regex` | Expressão que reconhece o nome da Persona numa mensagem. Só é exigida (e conferida) com o Gatilho `nome` ligado. |
 | `apresentacao` | Primeira frase do pedido ao modelo. |
 | `fuso_horas` | Diferença para UTC, usada nas horas do pedido (por exemplo, `-3`). |
-| `workspace` | Identificador do workspace do Paseo onde o modelo roda. |
-| `pasta` | Pasta com `CONTEXTO.md` e o arquivo de regras da Persona. |
+| `workspace` | Identificador do workspace do Paseo onde o modelo roda. O diretório dele tem de ser a `pasta` do Grupo: o Tick confere no início, uma vez para todos os Grupos, e o Grupo que não confere falha sem chamar o malote nem o modelo. |
+| `pasta` | Pasta com `CONTEXTO.md` e o arquivo de regras da Persona, e só desse Grupo. Dois Grupos não podem ter a mesma pasta nem uma dentro da outra. O Atento não reconhece que uma pasta é a de um projeto real: aponte para uma pasta feita para o Grupo. |
 | `regras` | Nome do arquivo de regras dentro de `pasta`. |
 | `provider` | Provider do Paseo. |
 | `modelo` | Modelo. Sem ele o provider usa o padrão dele, que costuma ser o mais barato. |
@@ -63,8 +63,26 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 | `max_respostas_hora` | 6 | Limite do Grupo: Envios por hora. A Candidata sem vaga nem vai ao modelo, e o descarte fica na Trilha. |
 | `modo` | `default` | Modo de permissão repassado ao `paseo run`. |
 | `espera_do_modelo_s` | 40 | Espera máxima pelo modelo. |
-| `prazo_total_s` | 100 | Prazo do Tick inteiro. Estourou, sai com erro. |
+| `prazo_total_s` | 100 | Prazo do Grupo no Tick. Estourou, o Grupo falha e os outros seguem. Com N Grupos, o Tick pode durar até a soma dos prazos. |
 | `retencao_trilha_dias` | 30 | Dias que a Trilha guarda texto de terceiros. |
+
+## Dependência do Paseo
+
+Além de `paseo run`, `paseo ls` e `paseo agent archive`, o Atento chama `paseo workspace ls --background --json` uma vez por Tick, para conferir o workspace de cada Grupo (a opção `--background` inclui os workspaces em segundo plano, que a listagem comum não traz). Medido no Paseo 0.19.3. Sem o comando, ou com a resposta fora do formato (`workspaceId` e `cwd` por workspace), todos os Grupos falham em todo Tick.
+
+## Conflitos entre Grupos
+
+Antes de ler o malote, o Tick recusa o conjunto inteiro (saída 1, motivo no erro padrão) se dois Grupos repetirem `nome` (sem distinguir maiúscula de minúscula), `endereco`, `conversa_id`, `workspace` ou `pasta` (pelo caminho real, e uma pasta dentro da outra também conta). O Atento não sabe qual dos dois está certo, e dois Grupos no mesmo endereço respondem em dobro. A Parada de Emergência global vence o conflito.
+
+## Arquivo global: Limite Total
+
+`atento.toml`, no mesmo diretório dos Grupos, é opcional. O nome é reservado: um Grupo não pode ter esse nome de arquivo.
+
+| Chave | Padrão | O que faz |
+|---|---|---|
+| `max_respostas_hora_total` | 12 | Limite Total: Envios por hora, somando todos os Grupos que enviam. Inteiro maior que zero. Chave desconhecida ou valor inválido aborta o Tick. |
+
+O contador fica na pasta de estado do Atento, fora das pastas dos Grupos, com uma trava de arquivo (só Unix). A Candidata que o teto total deixa sem vaga não vai ao modelo, e a Resposta decidida que o teto descarta sai do estado; cada descarte vai à Trilha com o motivo `limite total`, ao erro padrão com o Grupo, e o Tick sai com código 1. Grupo com `enviar = false` não gasta nem é cortado. Os Grupos gastam o teto na ordem dos arquivos. Apagar o estado zera o contador.
 
 ## Arquivos da Parada de Emergência
 

@@ -27,7 +27,7 @@ Uma conversa de grupo vigiada. Tem configuração, estado e Workspace próprios,
 *Evitar*: chat, sala, conversa (conversa é do malote).
 
 **Workspace do Grupo**:
-A pasta onde o modelo é chamado para aquele Grupo, com `CONTEXTO.md`, regras e memória próprios. É o que impede a contaminação entre Grupos.
+A pasta onde o modelo é chamado para aquele Grupo, com `CONTEXTO.md`, regras e memória próprios, e o workspace do Paseo cujo diretório é essa pasta. É o que impede a contaminação entre Grupos. O Atento confere que pasta e workspace não se repetem entre Grupos e que o workspace é a pasta; não reconhece uma pasta de projeto real.
 *Evitar*: pasta do grupo, sessão.
 
 ### O que dispara
@@ -93,7 +93,7 @@ O máximo de Respostas por hora de um Grupo (chave `max_respostas_hora`). A Cand
 *Evitar*: cota, rate limit.
 
 **Limite Total**:
-O máximo de Respostas por hora somando todos os Grupos. Contador compartilhado, com trava. Ao descartar uma Resposta por causa dele, o Tick registra no log e sai com código diferente de 0.
+O máximo de Envios por hora somando todos os Grupos que enviam (chave `max_respostas_hora_total` do arquivo global, padrão 12). Contador compartilhado, com trava. Ao descartar uma Resposta ou uma Candidata por causa dele, o Tick registra no log e sai com código diferente de 0.
 *Evitar*: limite global, teto geral.
 
 **Parada de Emergência**:

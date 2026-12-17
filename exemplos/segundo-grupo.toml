@@ -1,0 +1,20 @@
+# Segundo Grupo do mesmo diretório de configuração: nome, endereço, conversa, workspace e pasta próprios. Valores sintéticos.
+nome = "segundo-grupo"
+conversa_id = "conversa-2"
+endereco = "120000000000000002@g.us"
+
+persona_nome = "Persona"
+persona_tokens = ["5500000000000"]
+persona_autores = ["autor-persona-1", "autor-persona-2"]
+apresentacao = "Você é a Persona, assistente do grupo."
+fuso_horas = -3
+
+# Perfil de Disparo deste Grupo: só marcação e citação. Sem `nome_regex`, porque o Gatilho `nome` está desligado.
+gatilhos = ["marcacao", "citacao"]
+
+workspace = "workspace-exemplo-2"
+pasta = "/caminho/para/a/pasta-do-segundo-grupo"
+regras = "regras.md"
+
+provider = "provider-exemplo"
+modelo = "modelo-exemplo"

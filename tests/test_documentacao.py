@@ -19,6 +19,30 @@ class Documentacao(unittest.TestCase):
         faltam = sorted(c for c in chaves if f"`{c}`" not in referencia and c != "ambiente")
         self.assertEqual(faltam, [])
 
+    def test_os_exemplos_formam_um_diretorio_de_configuracao_valido_com_dois_grupos(self):
+        from atento.grupos import conflitos_entre_grupos
+        diretorio = os.path.join(RAIZ, "exemplos")
+        entradas = cf.listar_grupos(diretorio)
+        self.assertEqual([e["erro"] for e in entradas], [None, None])
+        self.assertEqual([e["cfg"]["nome"] for e in entradas], ["grupo-exemplo", "segundo-grupo"])
+        self.assertEqual(conflitos_entre_grupos(entradas), [])
+        self.assertEqual(cf.carregar_global(diretorio)["max_respostas_hora_total"], 12)
+
+    def test_a_referencia_documenta_o_arquivo_global_e_o_glossario_o_limite_total(self):
+        referencia = le("docs", "referencias", "configuracao-de-um-grupo.md")
+        for trecho in ("atento.toml", "max_respostas_hora_total", "Conflitos entre Grupos", "limite total"):
+            self.assertIn(trecho, referencia)
+        self.assertIn("max_respostas_hora_total", le("GLOSSARIO.md"))
+
+    def test_a_dependencia_da_listagem_de_workspaces_do_paseo_esta_declarada_com_a_versao(self):
+        referencia, contexto = le("docs", "referencias", "configuracao-de-um-grupo.md"), le("CONTEXTO.md")
+        for texto in (referencia, contexto):
+            self.assertIn("paseo workspace ls --background --json" if texto is referencia else "workspace ls --background --json", texto)
+            self.assertIn("0.19.3", texto)
+
+    def test_o_guia_da_parada_diz_a_diferenca_entre_a_global_e_a_de_um_grupo(self):
+        self.assertIn("parado=emergencia grupo=<nome>", le("docs", "guias", "parar-o-atento.md"))
+
     def test_o_exemplo_mostra_as_chaves_do_envio_desligadas(self):
         exemplo = le("exemplos", "grupo.toml")
         for chave in ("enviar", "configuracao_envio", "max_respostas_hora"):

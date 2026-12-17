@@ -38,13 +38,15 @@ atento/
 | `classificacao` | Gatilhos: por que uma mensagem provoca a Persona. Puro. |
 | `plano` | Lote, Janela, validação da Decisão e pedido ao modelo. Puro. |
 | `envio` | Envio: identificador, Limite do Grupo, ordem das guardas e retenção. Puro. |
+| `grupos` | Vários Grupos: conflitos entre eles, conferência do workspace e o percurso isolado. |
+| `limite_total` | O Limite Total: contador compartilhado e trava de arquivo. |
 | `tick` | Um Tick, por Bordas injetáveis: leitura, avaliação, Parada, Envio e confirmação. |
 | `bordas` | Malote (Diário, janela, Envio e estado do Envio), Paseo (modelo) e arquivos da Parada, por subprocesso. |
 | `estado` | Estado do Grupo em disco, só do usuário, sem texto de mensagem, e os caminhos da Parada. |
-| `configuracao` | Leitura do TOML de um Grupo. |
+| `configuracao` | Leitura do TOML dos Grupos e do arquivo global. |
 | `trilha` | Trilha de Decisões e a retenção dela. |
 | `cli` | `python3 -m atento tick`. |
 
 ## Estado atual
 
-Ciclo 2 em desenvolvimento: um Grupo, com envio opt-in e guardas.
+Ciclo 3 em desenvolvimento: vários Grupos, Perfil de Disparo e Limite Total.
