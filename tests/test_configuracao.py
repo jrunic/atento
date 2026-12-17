@@ -74,8 +74,8 @@ class ConfiguracaoDoEnvio(unittest.TestCase):
 
     def test_enviar_com_texto_aborta_mesmo_que_o_texto_seja_false(self):
         with self.assertRaises(ErroAtento) as ctx:
-            cf.carregar_configuracao(self.grupo('enviar = "false"'))
-        self.assertIn("enviar", str(ctx.exception))
+            cf.carregar_configuracao(self.grupo('enviar = "false"\nconfiguracao_envio = "conta-x"'))
+        self.assertIn("true ou false", str(ctx.exception))  # o tipo errado é o motivo, não a falta da conta
 
     def test_enviar_ligado_exige_a_configuracao_de_envio(self):
         with self.assertRaises(ErroAtento) as ctx:

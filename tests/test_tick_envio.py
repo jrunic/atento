@@ -44,6 +44,7 @@ class EnvioLigado(unittest.TestCase):
         estado = {}
         tick(ENVIA, estado, f.bordas(), AGORA)
         self.assertNotIn("pergunta", str(estado))
+        self.assertNotIn("pergunta", str(f.gravacoes))  # nenhuma gravação intermediária leva o texto do Grupo
 
     def test_com_o_envio_desligado_nenhum_pedido_e_o_estado_nao_guarda_decisao(self):
         f = provocacoes(1)
@@ -59,6 +60,17 @@ class EnvioLigado(unittest.TestCase):
         self.assertEqual(estado["decididas"], {})
         self.assertEqual(f.pedidos, [])
         self.assertEqual(f.eventos("descartada")[0]["motivo"], "envio desligado")
+
+
+class Retencao(unittest.TestCase):
+    def test_o_tick_poda_o_que_passou_da_retencao(self):
+        dia = 24 * 60 * MIN
+        estado = {"enviados": {"velho": AGORA - dia - 1, "novo": AGORA - MIN},
+                  "respondidas": {"m1": {"destino": "pedido", "em_ms": AGORA - dia - 1}},
+                  "envios_hora": [AGORA - 61 * MIN]}
+        tick(ENVIA, estado, Fake([], chegadas=[]).bordas(), AGORA)
+        self.assertEqual((list(estado["enviados"]), estado["respondidas"], estado["envios_hora"]),
+                         (["novo"], {}, []))
 
 
 class FalhaDoPedido(unittest.TestCase):
@@ -132,6 +144,16 @@ class ConfirmacaoDoEnvio(unittest.TestCase):
         self.assertIn("falhou", str(ctx.exception))
         self.assertEqual(estado["a_confirmar"], {})
         self.assertNotIn("ultimo_tick_ok_ms", estado)
+
+    def test_envio_pendente_que_falhou_depois_e_erro_do_tick_e_sai_da_lista(self):
+        estado = {"a_confirmar": {ident(1): AGORA - 2 * MIN}}
+        g = Fake([], chegadas=[])
+        g.estados_do_envio = {ident(1): "falhou"}
+        with self.assertRaises(ErroAtento) as ctx:
+            tick(ENVIA, estado, g.bordas(), AGORA)
+        self.assertIn("falhou", str(ctx.exception))
+        self.assertEqual(estado["a_confirmar"], {})
+        self.assertEqual(g.eventos("envio")[0]["estado"], "falhou")
 
     def test_pendente_fica_a_confirmar_e_e_reconsultado_em_tick_sem_candidata(self):
         f = provocacoes(1)

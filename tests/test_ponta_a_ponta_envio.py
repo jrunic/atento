@@ -106,9 +106,11 @@ class EnvioDeVerdade(Base, unittest.TestCase):
         self.assertEqual(len(self.linhas_de_envio()), 1)
         self.assertEqual(self.chamadas().count("paseo run"), 1)  # sem nova consulta ao modelo
 
-    def test_falha_permanente_nao_repete(self):
+    def test_falha_permanente_nao_repete_e_nao_leva_a_saida_do_malote_no_erro(self):
         r = self.tick(STUB_ENVIAR_RC="3")
         self.assertEqual(r.returncode, 1)
+        self.assertIn("malote enviar saiu 3", r.stderr)
+        self.assertNotIn("secreto", r.stderr + r.stdout)
         self.tick()
         self.assertEqual(self.chamadas().count("malote enviar"), 1)
 
@@ -118,6 +120,12 @@ class EnvioDeVerdade(Base, unittest.TestCase):
             self.assertIn("a_confirmar", f.read())
         self.tick(STUB_ESTADO_DO_ENVIO="enviado")
         self.assertGreaterEqual(self.chamadas().count("malote envio estado"), 2)
+
+    def test_resposta_do_estado_sem_o_campo_conta_como_pendente(self):
+        r = self.tick(STUB_ENVIO_SEM_CAMPO="1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(self.estado) as f:
+            self.assertIn("a_confirmar", f.read())
 
     def test_envio_falhou_no_malote_sai_1(self):
         r = self.tick(STUB_ESTADO_DO_ENVIO="falhou")
@@ -140,10 +148,10 @@ class EnvioDeVerdade(Base, unittest.TestCase):
         self.assertEqual(self.linhas_de_envio(), [])
 
     def test_enviar_com_texto_aborta_antes_de_ler_qualquer_coisa(self):
-        self.escreve_config('enviar = "false"')
+        self.escreve_config('enviar = "false"\nconfiguracao_envio = "conta-x"')
         r = self.tick()
         self.assertEqual(r.returncode, 1)
-        self.assertIn("enviar", r.stderr)
+        self.assertIn("true ou false", r.stderr)
         self.assertEqual(self.chamadas(), "")
 
     def test_a_cli_nao_aceita_opcao_de_enviar(self):

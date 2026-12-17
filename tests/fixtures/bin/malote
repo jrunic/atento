@@ -33,7 +33,9 @@ case "$1" in
     echo "Envio pedido" ;;
   envio)
     case "$2" in
-      estado) echo "{\"id\": \"e1\", \"identificador\": \"$3\", \"estado\": \"${STUB_ESTADO_DO_ENVIO:-enviado}\", \"tentativas\": 1}" ;;
+      estado)
+        if [ -n "$STUB_ENVIO_SEM_CAMPO" ]; then echo '{"id": "e1"}'; exit 0; fi
+        echo "{\"id\": \"e1\", \"identificador\": \"$3\", \"estado\": \"${STUB_ESTADO_DO_ENVIO:-enviado}\", \"tentativas\": 1}" ;;
       *) echo "{}" ;;
     esac ;;
   *) echo "{}" ;;
