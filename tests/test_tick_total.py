@@ -127,6 +127,15 @@ class CorteAntesDaConsulta(Base):
         self.assertEqual(f.eventos("descartada"), [])  # o corte não se repete
         self.assertEqual((relato["limite_total"], relato["enviadas"]), (0, 1))
 
+    def test_os_dois_limites_cheios_cortam_cada_candidata_uma_vez_so(self):
+        # o Grupo tem uma vaga, o total tem uma vaga, duas Candidatas: uma sobra e vai ao modelo
+        t = self.total(5, ja_usados=4)
+        f = self.fake(2, t)
+        estado = {"envios_hora": [AGORA - 1000 - k for k in range(5)]}
+        relato = tick(ENVIA, estado, f.bordas(), AGORA)
+        self.assertEqual((relato["limite"], relato["limite_total"], len(f.consultas())), (1, 0, 1))
+        self.assertEqual(relato["enviadas"], 1)
+
     def test_grupo_em_dry_run_nao_e_cortado_nem_gasta_o_total(self):
         t = self.total(2, ja_usados=2)
         f = self.fake(1, t)

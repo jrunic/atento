@@ -72,6 +72,7 @@ class UmTickDoisGrupos(DoisGrupos):
     def test_cada_grupo_avalia_so_o_seu_e_nada_de_um_aparece_no_outro(self):
         r = self.tick()
         self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.chamadas().count("paseo workspace ls --background --json"), 1)  # uma listagem por Tick, com os de fundo
         linhas = [json.loads(l) for l in r.stdout.splitlines()]
         self.assertEqual([l["grupo"] for l in linhas], ["outro", "teste"])
         run_outro, run_teste = self.linhas_de_run()

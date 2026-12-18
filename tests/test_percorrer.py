@@ -146,6 +146,16 @@ class Parada(Base):
         self.assertEqual(self.roda()[:1], (0,))
         self.assertEqual(self.roda()[1], ["parado=emergencia"])
 
+    def test_parada_global_vence_so_o_conflito(self):
+        self.grupo("a")
+        self.grupo("b", nome="a")  # mesmo nome: conflito, e nada mais de errado no diretório
+        self.global_parada = True
+        codigo, saida, erro = self.roda({"a": relato(parado=True)})
+        self.assertEqual((codigo, saida, erro), (0, ["parado=emergencia"], []))
+        self.assertEqual(self.chamados, ["a", "a"])  # cada Grupo que abre roda para ficar marcado
+        self.global_parada = False
+        self.assertEqual(self.roda()[0], 1)  # sem a Parada, o mesmo diretório é recusado
+
     def test_parada_global_com_diretorio_ilegivel_sai_0(self):
         self.global_parada = True
         self.assertEqual(self.roda(), (0, ["parado=emergencia"], []))
