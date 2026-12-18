@@ -41,12 +41,16 @@ atento/
 | `grupos` | Vários Grupos: conflitos entre eles, conferência do workspace e o percurso isolado. |
 | `limite_total` | O Limite Total: contador compartilhado e trava de arquivo. |
 | `tick` | Um Tick, por Bordas injetáveis: leitura, avaliação, Parada, Envio e confirmação. |
-| `bordas` | Malote (Diário, janela, Envio e estado do Envio), Paseo (modelo) e arquivos da Parada, por subprocesso. |
+| `bordas` | Por subprocesso: `Leitura` (malote, Paseo, regras, Parada), `Reais` (a leitura mais Diário, janela e Envio, do Tick) e `ReaisRepeticao` (a leitura mais o dia por intervalo, sem Envio). |
 | `estado` | Estado do Grupo em disco, só do usuário, sem texto de mensagem, e os caminhos da Parada. |
 | `configuracao` | Leitura do TOML dos Grupos e do arquivo global. |
 | `trilha` | Trilha de Decisões e a retenção dela. |
-| `cli` | `python3 -m atento tick`. |
+| `repeticao` | Repetir um dia: a lógica do Tick sobre as mensagens de um dia, com relógio simulado. Sem enviar nem gravar. |
+| `alternativa` | A configuração alternativa de uma repetição e onde o dia diverge. Puro. |
+| `relato_repeticao` | O relato de uma repetição, em linhas para o terminal. Puro. |
+| `repetir_dia` | O comando `repetir-dia`: lê o dia, repete e monta o relato. |
+| `cli` | `python3 -m atento tick` e `python3 -m atento repetir-dia`. |
 
 ## Estado atual
 
-Ciclo 3 em desenvolvimento: vários Grupos, Perfil de Disparo e Limite Total.
+Ciclo 4 em desenvolvimento: repetir um dia.

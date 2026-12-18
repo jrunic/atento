@@ -62,6 +62,34 @@ class Documentacao(unittest.TestCase):
         for termo in ("Resposta decidida", "Menção desconhecida", "Parada de Emergência"):
             self.assertIn(f"**{termo}**", glossario)
 
+    def test_toda_opcao_do_repetir_dia_esta_na_referencia(self):
+        import argparse
+        from atento import cli
+        referencia = le("docs", "referencias", "comando-repetir-dia.md")
+        sub = next(x for x in cli.construir_parser()._actions if isinstance(x, argparse._SubParsersAction))
+        opcoes = {o for acao in sub.choices["repetir-dia"]._actions for o in acao.option_strings
+                  if o.startswith("--") and o != "--help"}
+        self.assertEqual(opcoes, {"--dia", "--alternativa", "--sem-modelo", "--fuso", "--passo", "--json"})
+        self.assertEqual(sorted(o for o in opcoes if f"`{o}" not in referencia), [])
+
+    def test_a_alternativa_documentada_e_a_que_o_codigo_aceita(self):
+        from atento.alternativa import MUDAM
+        referencia = le("docs", "referencias", "comando-repetir-dia.md")
+        self.assertEqual(sorted(c for c in MUDAM if f"`{c}`" not in referencia), [])
+
+    def test_o_guia_da_repeticao_declara_o_que_ela_nao_reproduz_e_o_que_nao_grava(self):
+        guia = le("docs", "guias", "repetir-um-dia.md")
+        for trecho in ("Não envia e não grava nada", "O texto vale o de hoje", "Os Limites não cortam",
+                       "Consulta que falha não é repetida", "A ordem é a de ocorrência", "atento-repeticao"):
+            self.assertIn(trecho, guia)
+
+    def test_o_glossario_e_o_dominio_tem_a_repeticao(self):
+        glossario, dominio = le("GLOSSARIO.md"), le("docs", "dominio", "vigilancia-de-grupo.md")
+        for termo in ("Repetição de dia", "Dia de referência", "Fala de então"):
+            self.assertIn(f"**{termo}**", glossario)
+            self.assertIn(termo, dominio)
+        self.assertNotIn("Resposta histórica", glossario + dominio)
+
     def test_o_contexto_diz_que_o_envio_liga_so_pela_chave(self):
         self.assertIn("`enviar`", le("CONTEXTO.md"))
 

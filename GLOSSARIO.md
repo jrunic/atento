@@ -104,6 +104,20 @@ Arquivo que, presente, faz o Tick sair sem ler o malote, sem enviar e sem chamar
 Modo padrão: decide e registra o que enviaria, mas não envia. Enviar é opt-in.
 *Evitar*: simulação, teste.
 
+### Medir sem enviar
+
+**Repetição de dia**:
+Rodar a lógica do Tick sobre as mensagens de um dia passado do Grupo, com relógio simulado, para ver o que o Atento teria decidido. Nunca envia e não altera o que o Grupo guarda.
+*Evitar*: simulação, replay, reprocesso (reprocesso é do malote).
+
+**Dia de referência**:
+O dia que o dono escolhe como régua para medir mudança de Perfil, repetido com a configuração congelada (o arquivo do Grupo, as regras e o contexto, com hash), para comparar um Perfil com outro.
+*Evitar*: dia de teste, baseline.
+
+**Fala de então**:
+A Fala própria da Persona até 2 minutos depois de uma mensagem, no dia repetido: o que ela fez na época. Não é Resposta: Resposta é só o texto que o modelo propõe.
+*Evitar*: resposta histórica, resposta de então.
+
 ### Registro
 
 **Trilha de Decisões**:

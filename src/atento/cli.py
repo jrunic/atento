@@ -76,7 +76,7 @@ def _repetir_dia(a):
     return codigo
 
 
-def main(argv=None):
+def construir_parser():
     ap = argparse.ArgumentParser(prog="atento")
     sub = ap.add_subparsers(dest="comando", required=True)
     t = sub.add_parser("tick", help="roda um Tick sobre todos os Grupos: decide e registra e, com `enviar = true` "
@@ -92,7 +92,11 @@ def main(argv=None):
     r.add_argument("--fuso", type=float, help="horas de diferença para UTC; padrão: o `fuso_horas` do Grupo")
     r.add_argument("--passo", type=int, default=1, help="minutos entre um passo e o seguinte (padrão 1)")
     r.add_argument("--json", action="store_true", help="relato em JSON")
-    a = ap.parse_args(argv)
+    return ap
+
+
+def main(argv=None):
+    a = construir_parser().parse_args(argv)
     if a.comando == "repetir-dia":
         return _repetir_dia(a)
     agora = int(datetime.datetime.fromisoformat(a.agora.replace("Z", "+00:00")).timestamp() * 1000) \

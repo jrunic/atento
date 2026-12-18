@@ -19,7 +19,7 @@ Decidir, sem modelo, quando uma mensagem de Grupo é com a Persona; chamar o mod
 
 ## Linguagem
 
-Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de Disparo, Candidata, Fala própria, Debounce, Lote, Janela, Ref, Decisão, Resposta, Silêncio, Tick, Cursor, Limite do Grupo, Limite Total, Parada de Emergência, Dry-run, Trilha de Decisões, Envio.
+Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de Disparo, Candidata, Fala própria, Fala de então, Repetição de dia, Dia de referência, Debounce, Lote, Janela, Ref, Decisão, Resposta, Silêncio, Tick, Cursor, Limite do Grupo, Limite Total, Parada de Emergência, Dry-run, Trilha de Decisões, Envio.
 
 ## Agregados
 
@@ -107,10 +107,10 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 
 ### repetir-dia
 - **Ator:** humano.
-- **Entrada:** Grupo, dia, configuração (inclusive uma alternativa).
-- **Saída:** o que a mesma lógica teria decidido, sem enviar nada.
-- **Regras:** serve para medir mudança de Perfil antes de ligá-la.
-- **Não-funcionais:** Padrão. Nunca envia e nunca altera o estado do Grupo.
+- **Entrada:** o arquivo de configuração de um Grupo, o dia e, opcionalmente, uma configuração alternativa do mesmo Grupo.
+- **Saída:** o que a mesma lógica do Tick teria decidido naquele dia: por Candidata, o Gatilho, a Decisão e a Fala de então da Persona; as provocações que a Persona respondeu e o Gatilho não apontou; os descartes; as Respostas por hora; e, com a alternativa, onde as duas configurações divergem.
+- **Regras:** lê o dia do malote por intervalo de datas e anda por ele em passos de 1 minuto, com um relógio simulado e estado só em memória: as mensagens anteriores ao dia servem de Janela e nunca de Candidata. Usa as funções do Tick (Gatilhos, planejamento, validação, pedido ao modelo), sem cópia. A Janela enviada ao modelo não leva a Fala própria posterior à Candidata mais antiga do Lote. Os Limites não cortam: só se marcam as horas em que as Respostas decididas passariam do Limite do Grupo. Com a Parada de Emergência presente, não consulta o modelo. Dia sem mensagem no Acervo é recusado. A alternativa só pode mudar o Perfil de Disparo e os parâmetros de leitura (Janela, teto do Lote, idade máxima, Debounce) e o modelo.
+- **Não-funcionais:** Padrão. Nunca envia e nunca altera o estado do Grupo, a Trilha nem o Limite Total: as bordas da repetição não têm essas operações. Os agentes descartáveis levam um rótulo próprio, distinto do Tick.
 
 ## Relações com outros contextos
 

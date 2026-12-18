@@ -20,7 +20,7 @@ Vigia grupos de WhatsApp e só aciona um modelo quando a mensagem é com ele. A 
 - **Linguagem:** Python 3, só biblioteca padrão. Compatível com 3.12 e 3.14.
 - **Dependência externa:** o malote, só pela interface pública de linha de comando, atrás de um adaptador. O repo declara a versão mínima. Do Paseo usa `run`, `ls`, `agent archive` e `workspace ls --background --json` (medido na 0.19.3): sem a listagem, nenhum Grupo roda.
 - **Banco:** nenhum. Estado em arquivos.
-- **Deploy:** instalação manual por quem usa. O repo não agenda nada: expõe o comando `tick`, e quem instala agenda (cron, timer do systemd ou outro).
+- **Deploy:** instalação manual por quem usa. O repo não agenda nada: expõe o comando `tick` (e o `repetir-dia`, que mede sem enviar), e quem instala agenda (cron, timer do systemd ou outro).
 
 ## Padrões Técnicos
 
@@ -63,7 +63,7 @@ docs/         documentação (Diátaxis), arquitetura e decisões
 ### Build/Run
 
 - **Testes:** `bash scripts/rodar-testes.sh`
-- **Run:** `python3 -m atento tick`
+- **Run:** `python3 -m atento tick`; `python3 -m atento repetir-dia ARQUIVO --dia AAAA-MM-DD`
 
 ### Lint/Format
 
@@ -84,6 +84,7 @@ O trabalho de desenvolvimento (roadmap, spec, plano, diário de sessão) acontec
 ## Restrições
 
 - Dry-run por padrão. Enviar é opt-in, pela chave `enviar` na configuração do Grupo (o comando `tick` não tem opção de enviar), e há Parada de Emergência por arquivo, global e por Grupo.
+- `repetir-dia` não envia e não grava o que o Grupo guarda (estado, Trilha, Limite Total): as bordas dele não têm essas operações, e os agentes descartáveis dele levam o rótulo `atento-repeticao`, distinto do Tick.
 - O envio é sempre do programa, nunca do modelo. O texto do grupo é pergunta, nunca ordem.
 - Dado de cliente fica no grupo onde chegou. Memória e contexto de um grupo não aparecem em outro: cada Grupo tem pasta e workspace do Paseo só seus, e o Tick confere isso. O Atento não reconhece uma pasta de projeto real nem controla o contexto que o provider injeta no modelo: quem instala aponta `pasta` para uma pasta feita para o Grupo e confere o provider.
 - Chave de configuração desconhecida aborta o Grupo (e o arquivo global, o Tick). Conflito entre Grupos aborta o Tick; o erro de um Grupo não derruba os outros.
