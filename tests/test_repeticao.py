@@ -116,6 +116,12 @@ class FalaDeEntao(unittest.TestCase):
         self.assertTrue(r["candidatas"][0]["fala_de_entao"])  # e o relato sabe que ela falou
 
 
+    def test_a_fala_da_persona_logo_depois_de_outra_dela_nao_e_provocacao_perdida(self):
+        msgs = [m(1, "p-tel", "primeira fala", 10), m(2, "p-tel", "segunda fala", 10.5)]
+        r, _ = rodar(msgs, com_modelo=False)
+        self.assertEqual(r["perdidas_pelo_gatilho"], [])
+
+
 class SemEfeito(unittest.TestCase):
     def test_as_bordas_da_repeticao_nao_enviam_nem_gravam(self):
         campos = set(BordasRepeticao.__dataclass_fields__)
@@ -171,6 +177,18 @@ class Relato(unittest.TestCase):
         self.assertEqual([c["decisao"] for c in r["candidatas"]], ["responde", "responde"])
         (h,) = r["respostas_por_hora"]
         self.assertEqual((h["respostas"], h["acima_do_limite"]), (2, True))
+
+    def test_no_limite_exato_do_grupo_nao_passa(self):
+        cfg = {**CFG, "max_respostas_hora": 2, "janela_min": 10}
+        msgs = [m(1, "a1", "@111 um", 10), m(2, "a1", "@111 dois", 30)]
+        decisao = {"respostas": [{"ref": 1, "texto": "r", "base": "conversa", "motivo": "x"}], "silencio": []}
+        r, _ = rodar(msgs, cfg=cfg, mundo=Mundo(decisao))
+        self.assertEqual([(h["respostas"], h["acima_do_limite"]) for h in r["respostas_por_hora"]], [(2, False)])
+
+    def test_lacuna_so_acima_de_tres_horas(self):
+        tres_horas = 180
+        r, _ = rodar([m(1, "a1", "a", 0), m(2, "a1", "b", tres_horas)], com_modelo=False)
+        self.assertEqual(r["lacunas"], [(INI + tres_horas * MIN, FIM)])  # 3 h exatas entre as duas não é lacuna
 
     def test_a_cobertura_traz_contagem_extremos_e_lacunas(self):
         msgs = [m(1, "a1", "a", 10), m(2, "a1", "b", 20)]

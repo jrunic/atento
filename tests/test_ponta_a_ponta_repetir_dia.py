@@ -177,6 +177,25 @@ class RepetirDia(Base, unittest.TestCase):
         self.assertIn("agent archive --force agente-da-repeticao", c)
         self.assertNotIn("agente-do-tick", c)
 
+    def test_a_leitura_cobre_a_maior_janela_das_duas_configuracoes(self):
+        alt = self.outro("alt.toml", "janela_min = 120")
+        self.repetir("--sem-modelo", "--alternativa", alt)
+        leitura = [x for x in self.chamadas().splitlines() if x.startswith("malote mensagens")][0]
+        self.assertIn("--desde 2026-12-14T01:00:00Z", leitura)
+
+    def test_conversa_que_nao_e_o_grupo_do_endereco_recusa_antes_de_ler(self):
+        r = self.repetir(STUB_ENDERECO="outro@g.us")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("não é o Grupo configurado", r.stderr)
+        self.assertNotIn("malote mensagens", self.chamadas())
+
+    def test_consulta_que_falha_sai_com_relato_e_codigo_1(self):
+        r = self.repetir(STUB_PASEO_RC="1")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("sem decisão 3", r.stdout)
+        self.assertIn("paseo run saiu 1", r.stdout)
+        self.assertNotIn("falha simulada", r.stdout + r.stderr)  # a saída do Paseo não vai ao relato
+
     def test_passo_invalido_e_recusado(self):
         r = self.repetir("--passo", "0")
         self.assertEqual(r.returncode, 2)

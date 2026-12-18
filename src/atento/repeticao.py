@@ -93,7 +93,7 @@ def repetir(cfg, mensagens, ini_ms, fim_ms, bordas=None, passo_ms=60000, com_mod
         lo = bisect.bisect_left(instantes, agora - cfg["janela_min"] * 60000)
         hi = bisect.bisect_right(instantes, agora)
         msgs = todas[lo:hi]
-        estado["a_avaliar"] = [m["id"] for m in msgs if m["ocorridaEm"] >= ini_ms and m["id"] not in estado["vistas"]]
+        estado["a_avaliar"] = [m["id"] for m in msgs if m["id"] not in estado["vistas"]]
         if not estado["a_avaliar"]:
             continue
         plano = planejar(cfg, msgs, estado, agora)

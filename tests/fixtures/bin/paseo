@@ -4,6 +4,7 @@
 echo "paseo $* [cwd=$PWD]" >> "$STUB_LOG"
 case "$1" in
   run)
+    [ -n "$STUB_PASEO_RC" ] && { echo "falha simulada" >&2; exit "$STUB_PASEO_RC"; }
     grupo=$(echo "$*" | sed -nE 's/.*--label atento(-repeticao)?=([^ ]+).*/\2/p' | tr 'a-z-' 'A-Z_')
     v="STUB_DECISAO_$grupo"
     if [ -n "${!v}" ]; then cat "${!v}"; else cat "$STUB_DECISAO"; fi ;;

@@ -48,6 +48,13 @@ class Diferencas(unittest.TestCase):
         self.assertEqual(d["so_na_alternativa"], [])
         self.assertEqual(d["decisoes_que_diferem"], [])
 
+    def test_candidata_so_da_alternativa(self):
+        base = repetir({**CFG, "gatilhos": ["marcacao"]}, self.msgs, INI, FIM, None, com_modelo=False)
+        alt = repetir(CFG, self.msgs, INI, FIM, None, com_modelo=False)
+        d = diferencas(base, alt)
+        self.assertEqual([c["id"] for c in d["so_na_alternativa"]], ["m2"])
+        self.assertEqual(d["so_na_base"], [])
+
     def test_perfil_de_nome_troca_o_gatilho_da_mesma_mensagem(self):
         msgs = [m(1, "a1", "persona @111 oi", 10)]
         base = repetir({**CFG, "gatilhos": ["marcacao", "nome"]}, msgs, INI, FIM, None, com_modelo=False)
