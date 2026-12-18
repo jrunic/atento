@@ -9,6 +9,7 @@ from .bordas import Prazo, Reais, listar_workspaces
 from .erros import ErroAtento
 from .grupos import conferir_workspace, percorrer
 from .limite_total import LimiteTotal
+from . import repetir_dia
 from .tick import Bordas, tick
 
 
@@ -58,6 +59,23 @@ def _rodar_grupo(cfg, teto_total, agora, workspaces):
     return tick(cfg, estado, bordas, agora)
 
 
+def _repetir_dia(a):
+    if a.passo < 1:
+        print("atento: --passo deve ser um número de minutos maior que zero", file=sys.stderr)
+        return 2
+    try:
+        codigo, saida = repetir_dia.executar(a)
+    except ErroAtento as e:
+        print(f"atento: {e}", file=sys.stderr)
+        return 1
+    except Exception as e:  # o que o Atento não previu: só se diz o tipo, o texto do Grupo não vai ao erro
+        print(f"atento: erro inesperado ({type(e).__name__})", file=sys.stderr)
+        return 1
+    for linha in saida:
+        print(linha)
+    return codigo
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="atento")
     sub = ap.add_subparsers(dest="comando", required=True)
@@ -65,7 +83,18 @@ def main(argv=None):
                                     "na configuração do Grupo, envia")
     t.add_argument("--diretorio", help="diretório de configuração, com um arquivo TOML por Grupo")
     t.add_argument("--agora", help="instante em ISO 8601, para teste")
+    r = sub.add_parser("repetir-dia", help="repete um dia passado de um Grupo e mostra o que o Atento teria decidido: "
+                                           "não envia e não grava nada")
+    r.add_argument("arquivo", help="arquivo de configuração do Grupo")
+    r.add_argument("--dia", required=True, help="o dia a repetir, AAAA-MM-DD, no fuso do Grupo")
+    r.add_argument("--alternativa", help="arquivo de configuração alternativo do mesmo Grupo, aplicado ao mesmo dia")
+    r.add_argument("--sem-modelo", action="store_true", help="só os Gatilhos e as Candidatas, sem consultar o modelo")
+    r.add_argument("--fuso", type=float, help="horas de diferença para UTC; padrão: o `fuso_horas` do Grupo")
+    r.add_argument("--passo", type=int, default=1, help="minutos entre um passo e o seguinte (padrão 1)")
+    r.add_argument("--json", action="store_true", help="relato em JSON")
     a = ap.parse_args(argv)
+    if a.comando == "repetir-dia":
+        return _repetir_dia(a)
     agora = int(datetime.datetime.fromisoformat(a.agora.replace("Z", "+00:00")).timestamp() * 1000) \
         if a.agora else int(datetime.datetime.now().timestamp() * 1000)
     workspaces = _Workspaces()
