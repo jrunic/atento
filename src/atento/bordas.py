@@ -17,6 +17,8 @@ from .erros import ErroAtento, ErroEnvioPermanente, ErroMarcadorExpirado
 TIMEOUT_MALOTE_S = 25
 LIMITE_JANELA = 500
 LIMITE_PAGINA_DIARIO = 500
+LIMITE_PAGINA_DIA = 500
+MAX_PAGINAS_DIA = 200
 NOMES_TTL_S = 12 * 3600
 CODIGO_MARCADOR_EXPIRADO = 8  # o malote distingue o marcador expirado (410) com este código de saída
 CODIGOS_PERMANENTES = (2, 3, 6)  # invocação errada, credencial recusada, uso errado da API: repetir não cura
@@ -62,7 +64,12 @@ def texto_vigente(m):
     return {**m, "conteudo": m["textoAtual"] if "textoAtual" in m else m.get("conteudo")}
 
 
-class Reais:
+class Leitura:
+    """O que o Atento faz no mundo sem enviar nada: ler o malote, consultar o modelo, arquivar o agente descartável,
+    ler as regras do Grupo e saber da Parada. O Tick e a repetição de um dia a usam; só `Reais` envia."""
+
+    ROTULO = "atento"  # o rótulo dos agentes descartáveis do Tick; a repetição usa outro
+
     def __init__(self, cfg, estado, prazo, agora_ms):
         self.cfg, self.estado, self.prazo, self.agora_ms = cfg, estado, prazo, agora_ms
 
@@ -101,26 +108,6 @@ class Reais:
         if d.get("endereco") != self.cfg["endereco"]:
             raise ErroAtento(f"a conversa {self.cfg['conversa_id']} não é o Grupo configurado")
 
-    def ponto_de_partida(self):
-        return self._campo(self._malote("chegadas", "--ponto-de-partida"), "proximo", "chegadas")
-
-    def diario(self, marcador):
-        d = self._malote("chegadas", "--depois", marcador, "--conversa", self.cfg["conversa_id"],
-                         "--origem", "ao-vivo", "--tipo", "mensagem,edicao",
-                         "--limite", str(LIMITE_PAGINA_DIARIO))
-        for chave in ("chegadas", "proximo", "ultima"):
-            self._campo(d, chave, "chegadas")
-        return d
-
-    def janela(self, desde_ms):
-        d = self._malote("mensagens", "--conversa", self.cfg["conversa_id"], "--desde", iso(desde_ms),
-                         "--ordem", "cronologica", "--limite", str(LIMITE_JANELA))
-        mensagens = self._campo(d, "mensagens", "mensagens")
-        if len(mensagens) >= LIMITE_JANELA:
-            raise ErroAtento(f"a leitura da janela bateu no limite de {LIMITE_JANELA} mensagens; "
-                             "as mais recentes não foram lidas")
-        return [texto_vigente(m) for m in mensagens]
-
     def nomes(self):
         """autorId -> primeiro nome, em cache no estado (a lista de participantes passa de 2 MB)."""
         e = self.estado
@@ -147,7 +134,7 @@ class Reais:
                 json.dump(esquema, f)
             args = ["paseo", "run", "--provider", cfg["provider"], "--model", cfg["modelo"],
                     "--workspace", cfg["workspace"], "--mode", cfg["modo"],
-                    "--title", f"atento {cfg['nome']} (descartável)", "--label", f"atento={cfg['nome']}",
+                    "--title", f"atento {cfg['nome']} (descartável)", "--label", f"{self.ROTULO}={cfg['nome']}",
                     "--wait-timeout", f"{cfg['espera_do_modelo_s']}s", "--output-schema", arquivo]
             for chave, valor in cfg["ambiente"].items():
                 args += ["--env", f"{chave}={valor}"]
@@ -163,7 +150,7 @@ class Reais:
     def arquivar(self):
         """Arquiva (inclusive o que ainda roda) os agentes do Atento, em qualquer diretório. Falha ao
         arquivar não derruba o Tick, mas fala no erro padrão: agente sobrando é o sintoma que o dry-run mede."""
-        r = self._rodar(["paseo", "ls", "-g", "--label", f"atento={self.cfg['nome']}", "-q"], 30)
+        r = self._rodar(["paseo", "ls", "-g", "--label", f"{self.ROTULO}={self.cfg['nome']}", "-q"], 30)
         if r.returncode != 0:
             print(f"atento: grupo {self.cfg['nome']}: paseo ls saiu {r.returncode}", file=sys.stderr)
             return
@@ -188,6 +175,30 @@ class Reais:
         """Há arquivo de Parada de Emergência, global ou do Grupo."""
         return est.parada_presente(est.arquivo_de_parada_global()) or est.parada_presente(est.arquivo_de_parada(self.cfg))
 
+
+class Reais(Leitura):
+    """As bordas do Tick: a leitura mais o Diário, a Janela e o Envio."""
+
+    def ponto_de_partida(self):
+        return self._campo(self._malote("chegadas", "--ponto-de-partida"), "proximo", "chegadas")
+
+    def diario(self, marcador):
+        d = self._malote("chegadas", "--depois", marcador, "--conversa", self.cfg["conversa_id"],
+                         "--origem", "ao-vivo", "--tipo", "mensagem,edicao",
+                         "--limite", str(LIMITE_PAGINA_DIARIO))
+        for chave in ("chegadas", "proximo", "ultima"):
+            self._campo(d, chave, "chegadas")
+        return d
+
+    def janela(self, desde_ms):
+        d = self._malote("mensagens", "--conversa", self.cfg["conversa_id"], "--desde", iso(desde_ms),
+                         "--ordem", "cronologica", "--limite", str(LIMITE_JANELA))
+        mensagens = self._campo(d, "mensagens", "mensagens")
+        if len(mensagens) >= LIMITE_JANELA:
+            raise ErroAtento(f"a leitura da janela bateu no limite de {LIMITE_JANELA} mensagens; "
+                             "as mais recentes não foram lidas")
+        return [texto_vigente(m) for m in mensagens]
+
     def enviar(self, identificador, texto):
         """Pede o Envio ao malote, com o identificador que torna repetir seguro. Falha que repetir não cura
         (invocação errada, credencial recusada, uso errado da API, inclusive identificador recusado) é permanente;
@@ -204,3 +215,26 @@ class Reais:
         """Estado do Envio no malote. Saída 0 de `enviar` só diz que o pedido entrou."""
         d = self._malote("envio", "estado", identificador)
         return str(d.get("estado", "desconhecido")) if isinstance(d, dict) else "desconhecido"
+
+
+class ReaisRepeticao(Leitura):
+    """As bordas da repetição de um dia: a leitura mais o dia pelo intervalo de datas. Não envia, e os agentes
+    descartáveis levam outro rótulo, para não se confundirem com os do Tick."""
+
+    ROTULO = "atento-repeticao"
+
+    def dia(self, ini_ms, fim_ms):
+        """As mensagens de [ini_ms, fim_ms], cronológicas, lidas até o fim. Toda página manda a ordem: o malote muda
+        o padrão dela quando há cursor. Leitura que não chega ao fim aborta."""
+        mensagens, antes = [], None
+        for _ in range(MAX_PAGINAS_DIA):
+            args = ["mensagens", "--conversa", self.cfg["conversa_id"], "--desde", iso(ini_ms), "--ate", iso(fim_ms),
+                    "--ordem", "cronologica", "--limite", str(LIMITE_PAGINA_DIA)]
+            if antes:
+                args += ["--antes", antes]
+            d = self._malote(*args)
+            mensagens += self._campo(d, "mensagens", "mensagens")
+            antes = d.get("proximo")
+            if not antes:
+                return [texto_vigente(m) for m in mensagens]
+        raise ErroAtento(f"a leitura do dia não chegou ao fim em {MAX_PAGINAS_DIA} páginas")
