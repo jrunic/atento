@@ -16,6 +16,16 @@ FALA_DE_ENTAO_MS = 120000
 TRUNCA = 200
 LACUNA_MS = 3 * 3600 * 1000
 MOTIVO_PARADA = "parada de emergência"
+# onde a repetição difere do Tick (o relato e o guia as declaram)
+DIVERGENCIAS_DO_TICK = (
+    "sem Cursor nem Diário: a ordem é a de ocorrência, e o que chegou ao Acervo muito depois de acontecer não se distingue",
+    "o texto de cada mensagem é o de hoje (edição incluída), não o que existia na hora",
+    "os Limites do Grupo e Total não cortam: só se marcam as horas em que o Limite do Grupo seria passado",
+    "a leitura do dia não tem o limite de 500 mensagens da Janela do Tick",
+    "consulta que falha não é repetida: a Candidata fica sem decisão",
+    "sem semeadura nem retomada de Parada",
+    "a Janela do modelo não leva a fala da Persona posterior à Candidata mais antiga do Lote",
+)
 
 
 @dataclass
@@ -77,9 +87,11 @@ def _modelo(cfg, plano, bordas, agora_ms, parou):
         return None, type(e).__name__
 
 
-def repetir(cfg, mensagens, ini_ms, fim_ms, bordas=None, passo_ms=60000, com_modelo=True):
+def repetir(cfg, mensagens, ini_ms, fim_ms, bordas=None, passo_ms=60000, com_modelo=True, fuso_horas=None):
     """Repete o dia [ini_ms, fim_ms) com a configuração do Grupo. `mensagens` traz o dia e o que veio antes dele (a
-    Janela do primeiro passo), em qualquer ordem. Devolve o relato; não muda as mensagens recebidas."""
+    Janela do primeiro passo), em qualquer ordem. Os passos seguem até o Debounce depois do fim do dia: a mensagem
+    dos últimos segundos também amadurece e é avaliada, como o Tick faria. Devolve o relato; não muda as mensagens
+    recebidas. `fuso_horas` é o das horas por Resposta (padrão: o da configuração)."""
     todas = sorted(mensagens, key=lambda m: m["ocorridaEm"])
     instantes = [m["ocorridaEm"] for m in todas]
     posicao = {m["id"]: i for i, m in enumerate(todas)}
@@ -87,13 +99,13 @@ def repetir(cfg, mensagens, ini_ms, fim_ms, bordas=None, passo_ms=60000, com_mod
     estado = {"vistas": {m["id"] for m in todas if m["ocorridaEm"] < ini_ms}, "tentativas": {}}
     relato = {**_cobertura(dia, ini_ms, fim_ms), "candidatas": [], "descartadas": [], "perdidas_pelo_gatilho": [],
               "chamadas_ao_modelo": 0, "consultas_previstas": 0, "falhas": 0, "parada": False}
-    fuso = datetime.timezone(datetime.timedelta(hours=cfg["fuso_horas"]))
+    fuso = datetime.timezone(datetime.timedelta(hours=cfg["fuso_horas"] if fuso_horas is None else fuso_horas))
     por_hora = {}
-    for agora in range(ini_ms, fim_ms, passo_ms):
+    for agora in range(ini_ms, fim_ms + cfg["debounce_s"] * 1000 + passo_ms, passo_ms):
         lo = bisect.bisect_left(instantes, agora - cfg["janela_min"] * 60000)
         hi = bisect.bisect_right(instantes, agora)
         msgs = todas[lo:hi]
-        estado["a_avaliar"] = [m["id"] for m in msgs if m["id"] not in estado["vistas"]]
+        estado["a_avaliar"] = [m["id"] for m in msgs if m["ocorridaEm"] < fim_ms and m["id"] not in estado["vistas"]]
         if not estado["a_avaliar"]:
             continue
         plano = planejar(cfg, msgs, estado, agora)

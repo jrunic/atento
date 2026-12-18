@@ -78,6 +78,8 @@ def texto(completo):
     ident = ", ".join(f"{k} {v or 'ausente'}" for k, v in completo["configuracao"].items())
     linhas = [f"Repetição do dia {completo['dia']} (fuso {fuso:+g}), Grupo {completo['grupo']}. Nada foi enviado.",
               f"Configuração (início do hash): {ident}"]
+    linhas.append("Diferenças em relação ao Tick:")
+    linhas += [f"  - {d}" for d in completo["divergencias_do_tick"]]
     if completo["alternativa"] is not None:
         linhas.append("== Base ==")
     linhas += linhas_de_um(completo["base"], fuso, limite)

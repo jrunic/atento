@@ -90,6 +90,61 @@ class Candidatas(unittest.TestCase):
         self.assertEqual(r["candidatas"], [])
 
 
+class FimDoDia(unittest.TestCase):
+    def test_a_mensagem_dos_ultimos_segundos_amadurece_e_e_avaliada(self):
+        msgs = [m(1, "a1", "@111 quase meia-noite", 24 * 60 - 0.5), m(2, "p-tel", "respondi", 24 * 60 - 0.17)]
+        r, _ = rodar(msgs, com_modelo=False)
+        self.assertEqual([c["id"] for c in r["candidatas"]], ["m1"])
+        self.assertTrue(r["candidatas"][0]["fala_de_entao"])
+        self.assertEqual(r["perdidas_pelo_gatilho"], [])  # o Gatilho a apontou: não é perdida
+
+    def test_com_passo_grande_a_marcacao_de_quatro_minutos_antes_do_fim_nao_some(self):
+        r, _ = rodar([m(1, "a1", "@111 perto do fim", 24 * 60 - 4)], com_modelo=False, passo_ms=5 * MIN)
+        self.assertEqual([c["id"] for c in r["candidatas"]], ["m1"])
+
+    def test_mensagem_no_instante_do_fim_e_do_dia_seguinte(self):
+        msgs = [m(1, "a1", "@111 dentro", 100), m(2, "a1", "@111 já é do outro dia", 24 * 60)]
+        r, _ = rodar(msgs, com_modelo=False)
+        self.assertEqual(r["mensagens_lidas"], 1)
+        self.assertEqual([c["id"] for c in r["candidatas"]], ["m1"])
+
+
+class Lote(unittest.TestCase):
+    def test_a_decisao_cai_na_candidata_certa_com_fala_da_persona_entre_duas(self):
+        msgs = [m(1, "a1", "@111 primeira", 10), m(2, "p-tel", "fala-do-meio", 10.01), m(3, "a2", "@111 segunda", 10.02)]
+        decisao = {"respostas": [{"ref": 2, "texto": "para a segunda", "base": "conversa", "motivo": "x"}],
+                   "silencio": [{"ref": 1, "motivo": "calo na primeira"}]}
+        r, mundo = rodar(msgs, mundo=Mundo(decisao))
+        por_id = {c["id"]: c for c in r["candidatas"]}
+        self.assertEqual((por_id["m3"]["decisao"], por_id["m3"].get("texto")), ("responde", "para a segunda"))
+        self.assertEqual((por_id["m1"]["decisao"], por_id["m1"]["motivo"]), ("silencio", "calo na primeira"))
+        self.assertNotIn("fala-do-meio", mundo.pedidos[0])  # a fala depois da mais antiga do Lote não vai ao modelo
+
+
+class Truncamento(unittest.TestCase):
+    def test_mensagem_e_resposta_saem_truncadas_como_a_trilha(self):
+        longa = "@111 " + "x" * 400
+        decisao = decisao_para([(1, "y" * 300)])
+        r, _ = rodar([m(1, "a1", longa, 10)], mundo=Mundo(decisao))
+        c = r["candidatas"][0]
+        self.assertEqual((len(c["mensagem"]), len(c["texto"])), (200, 200))
+
+
+class FalaNoMesmoInstante(unittest.TestCase):
+    def test_fala_no_mesmo_milissegundo_nao_e_resposta_da_persona(self):
+        r, _ = rodar([m(1, "a1", "@111 oi", 10), m(2, "p-tel", "no mesmo instante", 10)], com_modelo=False)
+        self.assertFalse(r["candidatas"][0]["fala_de_entao"])
+
+
+class FusoDasHoras(unittest.TestCase):
+    def test_as_horas_por_resposta_seguem_o_fuso_pedido(self):
+        msgs = [m(1, "a1", "@111 um", 10)]
+        a, _ = rodar(msgs, mundo=Mundo(decisao_para([(1, "r")])), fuso_horas=-4)
+        b, _ = rodar(msgs, mundo=Mundo(decisao_para([(1, "r")])), fuso_horas=-3)
+        self.assertEqual(a["respostas_por_hora"][0]["hora"], "2001-09-09 00")
+        self.assertEqual(b["respostas_por_hora"][0]["hora"], "2001-09-09 01")
+
+
 class FalaDeEntao(unittest.TestCase):
     def test_a_fala_da_persona_em_ate_dois_minutos_marca_a_candidata(self):
         msgs = [m(1, "a1", "@111 um", 10), m(2, "p-tel", "resposta", 11.5),

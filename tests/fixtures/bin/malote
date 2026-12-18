@@ -11,6 +11,7 @@ case "$1" in
   mensagens)
     case "$*" in *"--conversa c"[0-9]*"--desde"*) ;; *) echo "uso errado" >&2; exit 6 ;; esac
     erro=$(cenario MENSAGENS_ERRO); if [ -n "$erro" ]; then echo "$erro" >&2; exit 1; fi
+    case "$*" in *"--antes "*) erro=$(cenario MENSAGENS_ERRO_ANTES); if [ -n "$erro" ]; then echo "$erro" >&2; exit 1; fi ;; esac
     case "$*" in *"--ate "*) exec python3 "$(dirname "$0")/malote_dia.py" "$(cenario MENSAGENS)" "$@" ;; esac
     cat "$(cenario MENSAGENS)" ;;
   participantes) echo '{"presenca": {"presentes": [{"nome": "Ana Silva", "identificadorId": "a1"}]}}' ;;

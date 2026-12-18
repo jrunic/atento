@@ -97,7 +97,7 @@ class RepetirDia(Base, unittest.TestCase):
             f.write("[1]")
         alternativa = self.outro("alt.toml", 'gatilhos = ["marcacao"]')
         antes = (arvore(self.home), arvore(self.pasta))
-        for args in ([], ["--sem-modelo"], ["--alternativa", alternativa]):
+        for args in ([], ["--sem-modelo"], ["--alternativa", alternativa], ["--sem-modelo", "--alternativa", alternativa]):
             with self.subTest(args=args):
                 r = self.repetir(*args)
                 self.assertEqual(r.returncode, 0, r.stderr)
@@ -210,6 +210,46 @@ class RepetirDia(Base, unittest.TestCase):
         self.assertIn("sem decisão 3", r.stdout)
         self.assertIn("paseo run saiu 1", r.stdout)
         self.assertNotIn("falha simulada", r.stdout + r.stderr)  # a saída do Paseo não vai ao relato
+
+    def test_parada_do_grupo_tambem_recusa_o_modelo_antes_de_comecar(self):
+        os.makedirs(os.path.join(self.home, "estado", "teste"))
+        open(os.path.join(self.home, "estado", "teste", "PARAR"), "w").close()
+        r = self.repetir()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Parada de Emergência", r.stderr)
+        self.assertEqual(r.stdout, "")
+        self.assertNotIn("malote", self.chamadas())  # recusou antes de ler o malote
+
+    def test_leitura_que_falha_na_segunda_pagina_nao_deixa_relato_parcial(self):
+        msgs = [mensagem(i, "conversa", i * 0.1) for i in range(600)]
+        self.escreve(self.mensagens, {"mensagens": msgs})
+        r = self.repetir("--sem-modelo", STUB_MENSAGENS_ERRO_ANTES="falha na segunda")
+        self.assertEqual((r.returncode, r.stdout), (1, ""))
+        self.assertEqual(len([x for x in self.chamadas().splitlines() if x.startswith("malote mensagens")]), 2)
+
+    def test_o_texto_e_o_json_dizem_o_mesmo(self):
+        texto = self.repetir("--sem-modelo").stdout
+        d = json.loads(self.repetir("--sem-modelo", "--json").stdout)
+        base = d["base"]
+        self.assertIn(f"Candidatas: {base['totais']['candidatas']} (", texto)
+        self.assertIn(f"Mensagens lidas no dia: {base['mensagens_lidas']} ", texto)
+        for c in base["candidatas"]:
+            self.assertIn(f"«{c['mensagem']}»", texto)
+            self.assertIn(c["tipo"], texto)
+        for linha in d["divergencias_do_tick"]:
+            self.assertIn(linha, texto)
+
+    def test_o_relato_declara_onde_difere_do_tick(self):
+        r = self.repetir("--sem-modelo")
+        self.assertIn("Diferenças em relação ao Tick:", r.stdout)
+        self.assertIn("os Limites do Grupo e Total não cortam", r.stdout)
+        self.assertGreaterEqual(len(json.loads(self.repetir("--sem-modelo", "--json").stdout)["divergencias_do_tick"]), 6)
+
+    def test_passo_maior_que_a_janela_e_recusado_antes_de_ler_o_malote(self):
+        r = self.repetir("--passo", "61")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("maior que a Janela", r.stderr)
+        self.assertNotIn("malote", self.chamadas())
 
     def test_passo_invalido_e_recusado(self):
         r = self.repetir("--passo", "0")
