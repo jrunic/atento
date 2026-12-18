@@ -66,6 +66,21 @@ class RepetirDia(Base, unittest.TestCase):
         self.assertEqual(len([x for x in c.splitlines() if x.startswith("paseo run")]), 3)
         self.assertIn("--label atento-repeticao=teste", c)
 
+    def test_dia_de_duas_mil_mensagens_roda_sem_modelo_em_menos_de_dez_segundos_e_com_chamadas_fixas(self):
+        import time
+        # 2.000 mensagens = quatro páginas cheias de 500 e uma quinta, vazia, porque o total é múltiplo da página
+        msgs = [mensagem(i, "@111 oi" if i % 50 == 0 else "conversa", i * 0.7) for i in range(2000)]
+        self.escreve(self.mensagens, {"mensagens": msgs})
+        t0 = time.monotonic()
+        r = self.repetir("--sem-modelo", "--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertLess(time.monotonic() - t0, 10)
+        self.assertEqual(json.loads(r.stdout)["base"]["mensagens_lidas"], 2000)
+        c = self.chamadas().splitlines()
+        self.assertEqual(len([x for x in c if x.startswith("malote mensagens")]), 5)
+        self.assertEqual(len([x for x in c if x.startswith("malote detalhar")]), 1)
+        self.assertEqual(len(c), 6)  # nada além da verificação do Grupo e das cinco páginas
+
     def test_a_leitura_traz_o_dia_pelo_intervalo_e_a_janela_do_primeiro_passo(self):
         self.repetir("--sem-modelo")
         leituras = [x for x in self.chamadas().splitlines() if x.startswith("malote mensagens")]
