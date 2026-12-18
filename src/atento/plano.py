@@ -105,6 +105,23 @@ def validar(cfg, plano, decisao):
     return ok, recusadas
 
 
+def classificar_decisao(cfg, plano, decisao):
+    """A Decisão validada, separada por Candidata. Função pura, usada pelo Tick e pela repetição de um dia.
+
+    Devolve {"ok": [(mensagem, texto)], "recusadas": [(ref, motivo)], "silenciadas": {id: motivo},
+    "omitidas": [id], "refs": {ref: mensagem}}. Omitida é a Candidata de que o modelo não falou."""
+    ok, recusadas = validar(cfg, plano, decisao)
+    refs = {i + 1: m for i, m in enumerate(plano["janela"])}
+    candidatas = {m["id"] for m, _ in plano["cands"]}
+    silenciadas = {refs[x["ref"]]["id"]: sem_cpf(x.get("motivo")) for x in decisao["silencio"]
+                   if x.get("ref") in refs and refs[x["ref"]]["id"] in candidatas}
+    recusadas_ids = {refs[r]["id"] for r, _ in recusadas if r in refs}
+    decididos = {m["id"] for m, _ in ok}
+    omitidas = [m["id"] for m, _ in plano["cands"]
+                if m["id"] not in silenciadas and m["id"] not in decididos and m["id"] not in recusadas_ids]
+    return {"ok": ok, "recusadas": recusadas, "silenciadas": silenciadas, "omitidas": omitidas, "refs": refs}
+
+
 def primeiro_nome(cfg, mapa, m):
     if e_propria(cfg, m):
         return cfg["persona_nome"]

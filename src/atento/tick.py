@@ -6,7 +6,7 @@ from typing import Callable, Optional
 from .envio import decidir_envio, identificador_de_envio, podar, vagas
 from .erros import ErroAtento, ErroEnvioPermanente, ErroMarcadorExpirado
 from .classificacao import e_propria, mencoes_desconhecidas, tipo_de_provocacao
-from .plano import esquema_da_decisao, montar_pedido, planejar, sem_cpf, validar
+from .plano import classificar_decisao, esquema_da_decisao, montar_pedido, planejar, sem_cpf
 
 VISTAS_MAX = 2000
 PENDENTE_MAX_MIN = 10
@@ -343,12 +343,9 @@ def tick(cfg, estado, bordas, agora_ms):
                 bordas.arquivar()
             except ErroAtento:
                 pass  # não esconde o erro da consulta
-        ok, recusadas = validar(cfg, plano, decisao)
-        refs = {i + 1: m for i, m in enumerate(plano["janela"])}
-        silenciadas = {refs[x["ref"]]["id"]: sem_cpf(x.get("motivo")) for x in decisao["silencio"]
-                       if x.get("ref") in refs and refs[x["ref"]]["id"] in tipo_de}
-        recusadas_ids = {refs[r]["id"] for r, _ in recusadas if r in refs}
-        decididos = {m["id"] for m, _ in ok}
+        c = classificar_decisao(cfg, plano, decisao)
+        ok, recusadas, silenciadas, refs = c["ok"], c["recusadas"], c["silenciadas"], c["refs"]
+        omitidas = set(c["omitidas"])
         for m, texto in ok:
             if cfg["enviar"]:  # o texto fica guardado só até o pedido de Envio ser aceito
                 estado.setdefault("decididas", {})[m["id"]] = {"texto": texto, "em": m["ocorridaEm"]}
@@ -360,7 +357,7 @@ def tick(cfg, estado, bordas, agora_ms):
             if m["id"] in silenciadas:
                 bordas.registrar({"evento": "silencio", "id": m["id"], "tipo": tipo_de[m["id"]],
                                   "pergunta": pergunta_de[m["id"]], "motivo": silenciadas[m["id"]]})
-            elif m["id"] not in decididos and m["id"] not in recusadas_ids:
+            elif m["id"] in omitidas:
                 relato["omitidas"] += 1
                 bordas.registrar({"evento": "omitida", "id": m["id"], "tipo": tipo_de[m["id"]],
                                   "pergunta": pergunta_de[m["id"]]})
