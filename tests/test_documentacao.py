@@ -1,5 +1,8 @@
 """A documentação do produto acompanha o código: chaves de configuração, Parada de Emergência e glossário."""
+import hashlib
 import os
+import re
+import unicodedata
 import unittest
 
 from atento import configuracao as cf
@@ -92,6 +95,38 @@ class Documentacao(unittest.TestCase):
 
     def test_o_contexto_diz_que_o_envio_liga_so_pela_chave(self):
         self.assertIn("`enviar`", le("CONTEXTO.md"))
+
+    def test_o_guia_de_servidor_exige_a_pasta_fora_de_git_e_a_parada_sem_sudo(self):
+        guia = le("docs", "guias", "instalar-em-servidor.md")
+        self.assertIn("rev-parse", guia)
+        self.assertIn("fora de repositório git", guia)
+        self.assertIn("Parada de Emergência", guia)
+        secao = guia.split("## Parar")[1].split("\n## ")[0]
+        comandos = "".join(bloco for i, bloco in enumerate(secao.split("```")) if i % 2 == 1)
+        self.assertNotIn("sudo", comandos)
+
+    def test_a_referencia_do_servidor_diz_o_que_o_atento_nao_isola(self):
+        ref = le("docs", "referencias", "ambiente-de-um-servidor.md")
+        for termo in ("ferramentas", "contexto que o provider injeta", "memória do cliente do modelo", "prazo_total_s"):
+            self.assertIn(termo, ref)
+
+    def test_nada_do_servidor_real_vai_para_a_documentacao(self):
+        # os nomes proibidos ficam como hash: o teste de um repositório público não pode listá-los
+        proibidas = {"99528fd3576f987cfa8eaebdb5242ac0d30906b93fa5f53cb6e28faac0260121", "47612b3175fece07f6c3e91992412c5b16ca88a9068cb72fecbcf653eb5ffcd7", "04263f612337d1aacfcfa14881c7e2be0d7f5e4958a1bd4c08d5de2fd95321f9"}
+        for partes in (("guias", "instalar-em-servidor.md"), ("referencias", "ambiente-de-um-servidor.md")):
+            texto = le("docs", *partes)
+            sem_acento = unicodedata.normalize("NFKD", texto.lower()).encode("ascii", "ignore").decode()
+            achadas = [p for p in re.findall(r"[a-z0-9]+", sem_acento)
+                       if hashlib.sha256(p.encode()).hexdigest() in proibidas]
+            self.assertEqual(achadas, [], partes[-1])
+            self.assertIsNone(re.search(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", texto), partes[-1])
+            self.assertNotIn("castor.json", texto, partes[-1])
+
+    def test_o_guia_diz_como_a_falha_aparece_e_o_wrapper_so_carrega_a_chave_pelo_nome(self):
+        guia = le("docs", "guias", "instalar-em-servidor.md")
+        for termo in ("como a falha aparece", "exatamente uma linha", "ausente", "vazia"):
+            self.assertIn(termo, guia)
+        self.assertNotIn('echo "$MALOTE', guia)
 
 
 if __name__ == "__main__":
