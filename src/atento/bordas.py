@@ -150,7 +150,7 @@ class Leitura:
     def arquivar(self):
         """Arquiva (inclusive o que ainda roda) os agentes do Atento, em qualquer diretório. Falha ao
         arquivar não derruba o Tick, mas fala no erro padrão: agente sobrando é o sintoma que o dry-run mede."""
-        r = self._rodar(["paseo", "ls", "-g", "--label", f"{self.ROTULO}={self.cfg['nome']}", "-q"], 30)
+        r = self._rodar(["paseo", "ls", "-g", "--background", "--label", f"{self.ROTULO}={self.cfg['nome']}", "-q"], 30)
         if r.returncode != 0:
             print(f"atento: grupo {self.cfg['nome']}: paseo ls saiu {r.returncode}", file=sys.stderr)
             return

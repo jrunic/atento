@@ -102,7 +102,7 @@ class Rotulo(Base):
         c = self.chamadas()
         run = [x for x in c if x.startswith("paseo run")][0]
         self.assertIn("--label atento-repeticao=grupo-teste", run)
-        self.assertIn("paseo ls -g --label atento-repeticao=grupo-teste -q", "\n".join(c))
+        self.assertIn("paseo ls -g --background --label atento-repeticao=grupo-teste -q", "\n".join(c))
         arquivados = [x for x in c if "agent archive" in x]
         self.assertEqual(len(arquivados), 1)
         self.assertIn("agente-da-repeticao", arquivados[0])

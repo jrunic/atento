@@ -8,7 +8,9 @@ case "$1" in
     grupo=$(echo "$*" | sed -nE 's/.*--label atento(-repeticao)?=([^ ]+).*/\2/p' | tr 'a-z-' 'A-Z_')
     v="STUB_DECISAO_$grupo"
     if [ -n "${!v}" ]; then cat "${!v}"; else cat "$STUB_DECISAO"; fi ;;
-  ls)  # os agentes de cada rótulo: STUB_AGENTES_ATENTO (Tick) e STUB_AGENTES_REPETICAO; sem o cenário, um agente
+  ls)  # os agentes de cada rótulo: STUB_AGENTES_ATENTO (Tick) e STUB_AGENTES_REPETICAO; sem o cenário, um agente.
+       # Como o paseo de verdade: o workspace do Grupo é de segundo plano, e sem --background a lista vem vazia.
+       case "$*" in *"--background"*) ;; *) exit 0 ;; esac
        case "$*" in
          *"--label atento-repeticao="*) echo "${STUB_AGENTES_REPETICAO-agente1}" ;;
          *) echo "${STUB_AGENTES_ATENTO-agente1}" ;;

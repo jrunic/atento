@@ -109,7 +109,7 @@ class PontaAPonta(Base, unittest.TestCase):
         c = self.chamadas()
         self.assertIn("paseo run", c)
         self.assertNotIn("malote enviar", c)
-        self.assertIn("paseo ls -g --label atento=teste", c)
+        self.assertIn("paseo ls -g --background --label atento=teste", c)
         self.assertIn("paseo agent archive --force agente1", c)
         with open(self.trilha) as f:
             self.assertIn('"texto": "olá"', f.read())
