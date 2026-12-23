@@ -45,4 +45,4 @@ Para um isolamento por construção, rode o Tick num usuário que não tenha seg
 - O teto de execução do agendador fica acima dessa soma, com uma folga curta.
 - O intervalo fica acima do teto.
 
-Um Tick sem Candidata leva segundos: lê o malote e termina. Um Tick com Candidata espera o modelo até `espera_do_modelo_s` (padrão 40 s) por consulta.
+Um Tick sem Candidata leva segundos: lê o malote e termina. Um Tick com Candidata espera o modelo até `espera_do_modelo_s` (padrão 40 s) por consulta. Medido num servidor de uso real (Python 3.14, carga abaixo de 1): Tick ocioso de 2,5 s (máximo 2,8 s em 161 execuções); Tick com Candidata de 8,5 s a 13,4 s (mediana 9,4 s, 6 execuções). O workspace do Grupo é de segundo plano: o Atento lista e arquiva os agentes com `paseo ls --background`, e sem isso os agentes descartáveis ficam ativos.

@@ -63,6 +63,7 @@ Um arquivo em `~/.config/atento/<nome-do-grupo>.toml`. Chaves em [Configuração
 
 - `modelo` é obrigatório: sem ele o provider usa o padrão dele, que costuma ser o mais barato.
 - `enviar = false`, e sem `configuracao_envio`.
+- `nome_regex` casa o nome da Persona **com e sem acento**: quem escreve no celular costuma omitir o acento. Para uma Persona chamada "Ágata", use `(?i)\b[áa]gata\b`. Teste a expressão com as duas grafias antes de agendar.
 - `workspace` é o id do passo 3, e `pasta` é a pasta do passo 3.
 
 Confira a configuração sem chamar nada:
