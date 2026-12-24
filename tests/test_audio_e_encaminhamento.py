@@ -46,6 +46,19 @@ class Audio(unittest.TestCase):
         self.assertEqual(novas(self.ESPERA, texto_vigente(m)), ["m2"])
 
 
+class DoisTicks(unittest.TestCase):
+    def test_o_audio_espera_num_tick_e_e_respondido_no_seguinte(self):
+        cfg = {**CFG, "espera_transcricao_s": 600}
+        decisao = {"respostas": [{"ref": 1, "texto": "às nove", "base": "pasta", "motivo": "x"}], "silencio": []}
+        estado = {"cursor": {"marcador": "m0", "em_ms": AGORA}}
+        primeiro = Fake([audio(1, 3, "pendente")], chegadas=[{"tipo": "mensagem", "mensagemId": "m1"}], decisao=decisao)
+        relato = tick(cfg, estado, primeiro.bordas(), AGORA)
+        self.assertEqual((relato["candidatas"], estado["a_avaliar"], estado.get("vistas", [])), (0, ["m1"], []))
+        segundo = Fake([audio(1, 4, "concluida", "persona, que horas?")], decisao=decisao)
+        relato = tick(cfg, estado, segundo.bordas(), AGORA)
+        self.assertEqual((relato["candidatas"], relato["respostas"]), (1, 1))
+
+
 class Encaminhamento(unittest.TestCase):
     MARCA = {**CFG, "marcar_encaminhamento": True}
 
