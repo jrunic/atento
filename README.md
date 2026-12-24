@@ -6,6 +6,10 @@ O Atento lê as mensagens que chegam pelo [malote](https://github.com/jrunic/mal
 
 Status: em desenvolvimento, ainda sem versão publicada.
 
+## Depois de instalar
+
+- [Personalizar o Atento](docs/guias/personalizar-o-atento.md): mudar regras, acrescentar um Grupo, criar um Gatilho novo e agendar o Tick.
+
 ## Para quem contribui
 
 - `CONTEXTO.md`: padrões técnicos e restrições (comece aqui)

@@ -211,5 +211,67 @@ class Documentacao(unittest.TestCase):
         self.assertIn("**Trava do modelo**", g)
 
 
+GUIAS_NOVOS = ("personalizar-o-atento.md", "mudar-regras-e-contexto-de-um-grupo.md", "acrescentar-um-grupo.md",
+               "criar-gatilho-ou-perfil-novo.md", "agendar-o-tick.md")
+
+# o que cada guia precisa dizer (a distribuição dos itens do critério 2 da spec do ciclo 6)
+OBRIGATORIOS_POR_GUIA = {
+    "personalizar-o-atento.md": ["O que o Atento não isola", "O que quem administra a instalação faz sozinha",
+                                 "O que pede quem mantém o código", "Parada de Emergência"],
+    "mudar-regras-e-contexto-de-um-grupo.md": ["Limite Total", "aborta o Grupo", "com e sem acento", "`[ambiente]`",
+                                               "repetir-um-dia.md#medir-um-perfil-novo", "não reproduz"],
+    "acrescentar-um-grupo.md": ["fora de repositório git", "nunca é a de um projeto real", "persona_tokens",
+                                "--background", "sonda", "não se delega a um agente", "Parada de Emergência"],
+    "criar-gatilho-ou-perfil-novo.md": ["lista padrão", "conta no GitHub", "fora do Atento", "repetir-dia",
+                                        "tipo_de_provocacao", "MUDAM", "PADROES"],
+    "agendar-o-tick.md": ["Trava de execução", "teto de tempo", "Parada de Emergência", "flock -n", "timeout 110",
+                          "TimeoutStartSec", "castor"],
+}
+
+# hash de cada bloco que o guia copia de uma medição (a pasta do projeto, que não existe no CI, guarda os arquivos)
+HASH_DOS_BLOCOS = {
+    "[Unit]\nDescription=Tick do Atento\n\n[Service]": "1b3588c139957c39511654532a5f8e856731e6e4da37690160383813b9449863",
+    "[Unit]\nDescription=Tick do Atento a cada 2 minutos": "176d37dc61721535ffff9155a4ee0cf17f078bf0010025616b9f5d10ba0b28e3",
+    "*/2 * * * * flock -n": "29a38cc92489a8df1a9204a4d74166caba43c10b32f450c6cee0b9267b0cf723",
+}
+
+
+class GuiasDeCustomizacao(unittest.TestCase):
+    def guia(self, nome):
+        return le("docs", "guias", nome)
+
+    def test_cada_guia_termina_dizendo_como_saber_que_deu_certo(self):
+        for nome in GUIAS_NOVOS:
+            ultimo = self.guia(nome).rstrip().split("\n")[-1]
+            self.assertTrue(ultimo.startswith("**Como saber que deu certo:**"), nome)
+
+    def test_cada_guia_diz_o_que_precisa_dizer(self):
+        for nome, termos in OBRIGATORIOS_POR_GUIA.items():
+            texto = self.guia(nome)
+            for termo in termos:
+                self.assertIn(termo, texto, f"{nome} não traz: {termo}")
+
+    def test_nenhum_guia_novo_diz_a_trava_sem_dizer_qual(self):
+        for nome in GUIAS_NOVOS:
+            solto = re.findall(r"\b[aA]s? [Tt]rava\b(?! de execução| do modelo| de arquivo)", self.guia(nome))
+            self.assertEqual(solto, [], nome)
+
+    def test_as_unidades_e_a_linha_de_cron_do_guia_sao_as_que_passaram_na_medicao(self):
+        texto = self.guia("agendar-o-tick.md")
+        blocos = [b for i, b in enumerate(texto.split("```")) if i % 2 == 1]
+        for inicio, esperado in HASH_DOS_BLOCOS.items():
+            achados = [b.split("\n", 1)[1] for b in blocos if b.split("\n", 1)[1].startswith(inicio)]
+            self.assertEqual(len(achados), 1, inicio)
+            self.assertEqual(hashlib.sha256(achados[0].rstrip("\n").encode()).hexdigest(), esperado, inicio)
+
+    def test_o_guia_do_primeiro_tick_aponta_para_o_de_agendamento_e_nao_traz_cron_de_um_minuto(self):
+        texto = self.guia("primeiro-tick-em-dry-run.md")
+        self.assertIn("agendar-o-tick.md", texto)
+        self.assertNotIn("* * * * * flock", texto)
+
+    def test_o_readme_aponta_para_a_entrada(self):
+        self.assertIn("docs/guias/personalizar-o-atento.md", le("README.md"))
+
+
 if __name__ == "__main__":
     unittest.main()

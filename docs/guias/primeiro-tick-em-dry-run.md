@@ -43,13 +43,7 @@ O dry-run decide e registra. Não envia nada. O envio só liga com `enviar = tru
 
 ## Agendar
 
-O Atento não agenda e **não trava dois Ticks ao mesmo tempo**. Dois Ticks juntos gravam o mesmo estado e o segundo arquiva o agente do primeiro. Quem agenda põe a trava na frente do comando, por exemplo no cron:
-
-```
-* * * * * flock -n /tmp/atento.lock python3 -m atento tick
-```
-
-O timer do systemd já não inicia a unidade que ainda está rodando. O prazo total do Tick (`prazo_total_s`, 100 s por padrão) deve ser menor que o intervalo.
+O Atento não agenda nem impede dois Ticks ao mesmo tempo: quem agenda traz a Trava de execução e o teto de tempo. As três formas, com cron, timer do systemd e castor, e os números do intervalo estão em [Agendar o Tick](agendar-o-tick.md).
 
 ## Parar
 
