@@ -59,9 +59,25 @@ def iso(ms):
     return datetime.datetime.fromtimestamp(ms / 1000, datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+SEM_TRANSCRICAO_A_ESPERAR = ("concluida", "falhou", "fora-de-escopo")
+
+
+def com_audio(m):
+    """Mensagem sem texto e com áudio: a transcrição concluída é o texto; sem estado final, fica marcada para o
+    plano decidir se espera."""
+    audios = [a for a in m.get("anexos") or [] if a.get("tipo") == "audio"]
+    if m.get("conteudo") or not audios:
+        return m
+    ts = [a.get("transcricao") or {} for a in audios]
+    texto = " ".join(t["texto"].strip() for t in ts if t.get("estado") == "concluida" and (t.get("texto") or "").strip())
+    pendente = any(t.get("estado") not in SEM_TRANSCRICAO_A_ESPERAR for t in ts)
+    return {**m, "conteudo": f"[áudio transcrito] {texto}" if texto else m.get("conteudo"),
+            "aguardando_transcricao": pendente}
+
+
 def texto_vigente(m):
     """O texto da última edição vale sobre o original, mesmo vazio (legenda apagada)."""
-    return {**m, "conteudo": m["textoAtual"] if "textoAtual" in m else m.get("conteudo")}
+    return com_audio({**m, "conteudo": m["textoAtual"] if "textoAtual" in m else m.get("conteudo")})
 
 
 class Leitura:

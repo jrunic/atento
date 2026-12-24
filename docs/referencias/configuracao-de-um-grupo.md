@@ -62,6 +62,8 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 | `configuracao_envio` | (nenhuma) | Apelido da Configuração do malote que envia. Obrigatória com `enviar = true`. |
 | `max_respostas_hora` | 6 | Limite do Grupo: Envios por hora. A Candidata sem vaga nem vai ao modelo, e o descarte fica na Trilha. |
 | `pesquisa_web` | `false` | Deixa o modelo pesquisar na web quando o contexto da pasta não basta. Muda o pedido e aceita `web` como base da Resposta. **Não libera nem tranca ferramenta**: isso é do cliente do agente (ver "Só pesquisa"). |
+| `espera_transcricao_s` | 0 | Segundos que uma mensagem só de áudio espera pela transcrição do malote antes de ser avaliada sem ela. Zero não espera. A transcrição concluída vale como o texto da mensagem, inclusive para os Gatilhos. Mantenha abaixo de `max_idade_min`. |
+| `marcar_encaminhamento` | `false` | Pede ao modelo que marque a Resposta que manda a pessoa falar com um humano responsável; a Trilha ganha `"encaminhar": true`. O Atento não avisa ninguém: isso é de quem instala. |
 | `modo` | `default` | Modo de permissão repassado ao `paseo run`. |
 | `espera_do_modelo_s` | 40 | Espera máxima pelo modelo. |
 | `prazo_total_s` | 100 | Prazo do Grupo no Tick. Estourou, o Grupo falha e os outros seguem. Com N Grupos, o Tick pode durar até a soma dos prazos. |

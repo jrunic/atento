@@ -346,13 +346,16 @@ def tick(cfg, estado, bordas, agora_ms):
         c = classificar_decisao(cfg, plano, decisao)
         ok, recusadas, silenciadas, refs = c["ok"], c["recusadas"], c["silenciadas"], c["refs"]
         omitidas = set(c["omitidas"])
+        encaminham = {refs[r["ref"]]["id"] for r in decisao["respostas"]
+                      if cfg.get("marcar_encaminhamento") and r.get("encaminhar") is True and r.get("ref") in refs}
         for m, texto in ok:
             if cfg["enviar"]:  # o texto fica guardado só até o pedido de Envio ser aceito
                 estado.setdefault("decididas", {})[m["id"]] = {"texto": texto, "em": m["ocorridaEm"]}
                 decididas_agora.append(m["id"])
                 estado.setdefault("respondidas", {})[m["id"]] = {"destino": "decidida", "em_ms": agora_ms}
             bordas.registrar({"evento": "resposta", "id": m["id"], "tipo": tipo_de[m["id"]],
-                              "pergunta": pergunta_de[m["id"]], "texto": texto})
+                              "pergunta": pergunta_de[m["id"]], "texto": texto,
+                              **({"encaminhar": True} if m["id"] in encaminham else {})})
         for m, _ in plano["cands"]:
             if m["id"] in silenciadas:
                 bordas.registrar({"evento": "silencio", "id": m["id"], "tipo": tipo_de[m["id"]],

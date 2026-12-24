@@ -16,6 +16,7 @@ def sem_cpf(texto):
 def esquema_da_decisao(cfg):
     n = cfg["max_candidatas_por_lote"]
     bases = ["pasta", "conversa", "ambas"] + (["web"] if cfg.get("pesquisa_web") else [])
+    extra = {"encaminhar": {"type": "boolean"}} if cfg.get("marcar_encaminhamento") else {}
     return {
         "type": "object",
         "properties": {
@@ -23,8 +24,8 @@ def esquema_da_decisao(cfg):
                 "type": "object",
                 "properties": {"ref": {"type": "integer"}, "texto": {"type": "string"},
                                "base": {"type": "string", "enum": bases},
-                               "motivo": {"type": "string"}},
-                "required": ["ref", "texto", "base", "motivo"], "additionalProperties": False}},
+                               "motivo": {"type": "string"}, **extra},
+                "required": ["ref", "texto", "base", "motivo", *extra], "additionalProperties": False}},
             "silencio": {"type": "array", "items": {
                 "type": "object",
                 "properties": {"ref": {"type": "integer"}, "motivo": {"type": "string"}},
@@ -32,6 +33,12 @@ def esquema_da_decisao(cfg):
         },
         "required": ["respostas", "silencio"], "additionalProperties": False,
     }
+
+
+def _espera_transcricao(cfg, m, agora_ms):
+    """Áudio sem transcrição ainda não é avaliado, até o prazo do Grupo; como no Debounce, fica a avaliar."""
+    return bool(m.get("aguardando_transcricao")
+                and agora_ms - m["ocorridaEm"] < cfg.get("espera_transcricao_s", 0) * 1000)
 
 
 def planejar(cfg, msgs, estado, agora_ms):
@@ -47,6 +54,7 @@ def planejar(cfg, msgs, estado, agora_ms):
     a_avaliar = None if a_avaliar is None else set(a_avaliar)
     novas = [m for m in msgs
              if m["id"] not in vistas and m["ocorridaEm"] <= maduro
+             and not _espera_transcricao(cfg, m, agora_ms)
              and (a_avaliar is None or m["id"] in a_avaliar)]
     ids_novas = {m["id"] for m in novas}
     candidatas, descartadas = [], []
@@ -154,4 +162,7 @@ def montar_pedido(cfg, plano, mapa, regras, contexto):
             "\n\n# Mensagens a avaliar\n" + "\n".join(avaliar) +
             f"\n\nPara cada mensagem a avaliar, decida: responda em 'respostas' (ref e texto pronto para o "
             f"grupo) ou registre em 'silencio' com o motivo. No máximo {n} respostas. "
-            "Devolva só o JSON do esquema.")
+            + ("Marque `encaminhar` como true quando a resposta mandar a pessoa falar com um humano responsável "
+               "sobre o pedido dela, e false nos outros casos, inclusive quando só avisar em geral quem cuida do "
+               "quê. " if cfg.get("marcar_encaminhamento") else "")
+            + "Devolva só o JSON do esquema.")
