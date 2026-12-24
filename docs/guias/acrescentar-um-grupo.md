@@ -70,21 +70,21 @@ O que ele cria: a pasta do Workspace do Grupo (com o `CONTEXTO.md`, as regras e 
 
 ## 4. Refazer o teto e o intervalo
 
-O Tick passa a percorrer um Grupo a mais. O teto de tempo do agendador é maior que a soma dos `prazo_total_s` de todos os Grupos, e o intervalo é maior que o teto; com dois Grupos de 100 s, o teto passa de 110 para 210 segundos e o intervalo de 2 para 4 minutos. Os números e o lugar de mudar em cada agendador estão em [Agendar o Tick](agendar-o-tick.md#o-teto-e-o-intervalo).
+O Tick passa a percorrer um Grupo a mais. O teto de tempo do agendador é maior que a soma dos `prazo_total_s` de todos os Grupos, e o intervalo é maior que o teto; com dois Grupos de 100 s, o teto passa de 110 para 210 segundos e o intervalo de 2 para 4 minutos. Os números e o lugar de mudar em cada agendador estão em [Agendar o Tick](agendar-o-tick.md#o-teto-e-o-intervalo). Se você ainda não agendou o Tick, não há o que mudar agora: use esses números quando agendar.
 
 ## 5. Conferir a menção
 
-O número que o WhatsApp escreve numa menção pode ser o telefone ou um identificador de conta de 15 dígitos, e pode não ser o que você espera. Peça a alguém que mencione a Persona no grupo e espere o próximo Tick; depois leia o número que chegou:
+O número que o WhatsApp escreve numa menção pode ser o telefone ou um identificador de conta de 15 dígitos, e pode não ser o que você espera. **Rode (ou espere) um primeiro Tick antes de qualquer mensagem de teste:** o Tick de um Grupo novo só marca o ponto de partida da leitura, e o que chegou antes dele não é lido. Depois peça a alguém que mencione a Persona no grupo, espere o próximo Tick e leia o número que chegou:
 
 ```bash
 grep mencao_desconhecida ~/.local/state/atento/grupo-exemplo/decisoes.jsonl | tail -n 3
 ```
 
-O campo `numeros` traz o que o WhatsApp escreveu. Acrescente esse valor, entre aspas, à lista `persona_tokens` do `grupo-exemplo.toml` (`persona_tokens = ["5500000000000", "<valor-novo>"]`): a lista aceita vários números, e os que já funcionam ficam. Com o valor errado a Persona fica muda ao ser marcada, sem aviso além dessa linha da Trilha.
+O campo `numeros` traz o que o WhatsApp escreveu. Acrescente esse valor, entre aspas, à lista `persona_tokens` do `grupo-exemplo.toml` (`persona_tokens = ["5500000000000", "<valor-novo>"]`): a lista aceita vários números, e os que já funcionam ficam. Para confirmar, peça uma nova menção: o próximo Tick não deve mais registrar `mencao_desconhecida` para ela, e a Trilha traz um evento `resposta` ou `silencio`. Com o valor errado a Persona fica muda ao ser marcada, sem aviso além dessa linha da Trilha.
 
 ## 6. Testar sem enviar
 
-Rode (ou espere) um primeiro Tick antes das perguntas: o Tick de um Grupo novo só marca o ponto de partida da leitura, e o que chegou antes dele não é respondido. Depois peça ao dono duas ou três perguntas ao grupo, citando a Persona pelo nome. **Nada aparece no grupo**, então avise que é um teste. Espere o próximo Tick e leia o que ela teria respondido:
+Peça ao dono duas ou três perguntas ao grupo, citando a Persona pelo nome. **Nada aparece no grupo**, então avise que é um teste. Espere o próximo Tick e leia o que ela teria respondido:
 
 ```bash
 tail -n 5 ~/.local/state/atento/grupo-exemplo/decisoes.jsonl
@@ -94,7 +94,7 @@ Corrija o `CONTEXTO.md` ou as regras da pasta do Grupo ([Mudar as regras e o con
 
 ## 7. Ligar o envio
 
-**Só com a aprovação do dono do Grupo.** O comando pede a confirmação com um sinalizador. Ele é um lembrete, não prova a aprovação, e **a aprovação não se delega a um agente**: um agente a quem você entregou esta tarefa roda os passos até a sonda, para antes do `ligar` e pede a confirmação da pessoa; só com ela o comando roda com o sinalizador.
+**Só com a aprovação do dono do Grupo.** O comando pede a confirmação com um sinalizador. Ele é um lembrete, não prova a aprovação, e **a aprovação não se delega a um agente**: um agente a quem você entregou esta tarefa roda os passos até a sonda, para antes do `ligar` e pede a confirmação da pessoa; só com ela o comando roda com o sinalizador. Serve uma aprovação por escrito que **nomeia este Grupo e o envio**; uma aprovação genérica, ou de outro Grupo, não serve, e o agente a cita no relato. Para ver a sonda sem ligar nada: `python3 exemplos/grupo.py sondar grupo-exemplo`.
 
 Antes do comando, dois limites da sonda. Ela pede a um modelo descartável, nas mesmas condições do Tick, que tente ler, gravar, rodar comando e agendar, e confere que só a pesquisa na web funciona. Mas ela **confia na declaração do modelo** para `negado` (um modelo que responde `negado` sem tentar passa, desde que a pesquisa funcione) e **não testa** leitura nem gravação fora da pasta do Grupo. O que mais ela mede está em [Exemplo: criar e operar Grupos](../referencias/exemplo-grupo.md#sondar-e-ligar).
 
