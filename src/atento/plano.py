@@ -15,13 +15,14 @@ def sem_cpf(texto):
 
 def esquema_da_decisao(cfg):
     n = cfg["max_candidatas_por_lote"]
+    bases = ["pasta", "conversa", "ambas"] + (["web"] if cfg.get("pesquisa_web") else [])
     return {
         "type": "object",
         "properties": {
             "respostas": {"type": "array", "maxItems": n, "items": {
                 "type": "object",
                 "properties": {"ref": {"type": "integer"}, "texto": {"type": "string"},
-                               "base": {"type": "string", "enum": ["pasta", "conversa", "ambas"]},
+                               "base": {"type": "string", "enum": bases},
                                "motivo": {"type": "string"}},
                 "required": ["ref", "texto", "base", "motivo"], "additionalProperties": False}},
             "silencio": {"type": "array", "items": {
@@ -142,8 +143,13 @@ def montar_pedido(cfg, plano, mapa, regras, contexto):
         linhas.append(f"[{refs[m['id']]}] {hora:%d/%m %H:%M} {primeiro_nome(cfg, mapa, m)}: {texto}")
     avaliar = [f"[{refs[m['id']]}] ({tipo})" for m, tipo in plano["cands"] if m["id"] in refs]
     n = cfg["max_candidatas_por_lote"]
-    return (f"{cfg['apresentacao']} Não use ferramentas, não leia arquivos e não envie nada; "
-            f"quem envia é o sistema.\n\n# Regras\n{regras}\n\n# Contexto da pasta\n{contexto}\n\n"
+    if cfg.get("pesquisa_web"):
+        limites = ("Quando o contexto da pasta não bastar, você pode usar a pesquisa na web. Não use nenhuma outra "
+                   "ferramenta, não leia arquivos, não grave nada e não envie nada; quem envia é o sistema. Na "
+                   "pesquisa, não coloque nomes de pessoas, telefones nem outros dados do grupo.")
+    else:
+        limites = "Não use ferramentas, não leia arquivos e não envie nada; quem envia é o sistema."
+    return (f"{cfg['apresentacao']} {limites}\n\n# Regras\n{regras}\n\n# Contexto da pasta\n{contexto}\n\n"
             f"# Conversa recente (números entre colchetes são as referências)\n" + "\n".join(linhas) +
             "\n\n# Mensagens a avaliar\n" + "\n".join(avaliar) +
             f"\n\nPara cada mensagem a avaliar, decida: responda em 'respostas' (ref e texto pronto para o "

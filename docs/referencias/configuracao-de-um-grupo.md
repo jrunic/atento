@@ -61,10 +61,26 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 | `enviar` | `false` | Liga o envio deste Grupo. É o único interruptor: o comando `tick` não tem opção de enviar. Tem de ser `true` ou `false` sem aspas; qualquer outro valor aborta o Tick. |
 | `configuracao_envio` | (nenhuma) | Apelido da Configuração do malote que envia. Obrigatória com `enviar = true`. |
 | `max_respostas_hora` | 6 | Limite do Grupo: Envios por hora. A Candidata sem vaga nem vai ao modelo, e o descarte fica na Trilha. |
+| `pesquisa_web` | `false` | Deixa o modelo pesquisar na web quando o contexto da pasta não basta. Muda o pedido e aceita `web` como base da Resposta. **Não libera nem tranca ferramenta**: isso é do cliente do agente (ver "Só pesquisa"). |
 | `modo` | `default` | Modo de permissão repassado ao `paseo run`. |
 | `espera_do_modelo_s` | 40 | Espera máxima pelo modelo. |
 | `prazo_total_s` | 100 | Prazo do Grupo no Tick. Estourou, o Grupo falha e os outros seguem. Com N Grupos, o Tick pode durar até a soma dos prazos. |
 | `retencao_trilha_dias` | 30 | Dias que a Trilha guarda texto de terceiros. |
+
+## Só pesquisa
+
+O pedido é instrução, não tranca. Com o Claude Code, a garantia vem do `.claude/settings.json` da `pasta` do Grupo, com o hook `exemplos/porteiro-so-pesquisa.py` copiado para fora da pasta:
+
+```json
+{
+  "permissions": {"deny": ["Read", "Write", "Edit", "NotebookEdit", "Bash", "WebFetch", "Glob", "Grep", "Agent", "Task", "Skill", "mcp__paseo"]},
+  "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "python3 -I /caminho/fora/da/pasta/porteiro.py"}]}]}
+}
+```
+
+Quem libera o WebSearch sem pessoa na frente é o hook: `permissions.allow` no projeto não liberou (medido no Claude Code 2.1.340). Se o hook falhar ao rodar, o Claude Code segue o fluxo de permissão normal; as entradas de `deny` continuam valendo. Meça no seu servidor, com um agente descartável, antes de ligar o envio.
+
+A consulta pode levar mais que os 40 s padrão de `espera_do_modelo_s`: meça e ajuste junto com `prazo_total_s`.
 
 ## Dependência do Paseo
 

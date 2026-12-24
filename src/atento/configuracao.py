@@ -10,7 +10,7 @@ PADROES = {
     "continuacao_min": 5, "debounce_s": 45, "max_idade_min": 20, "janela_min": 60, "max_msgs": 40,
     "max_candidatas_por_lote": 3, "max_chars": 700, "fala_propria_por_direcao": True,
     "espera_do_modelo_s": 40, "prazo_total_s": 100, "modo": "default", "retencao_trilha_dias": 30,
-    "ambiente": {}, "enviar": False, "max_respostas_hora": 6,
+    "ambiente": {}, "enviar": False, "pesquisa_web": False, "max_respostas_hora": 6,
     "gatilhos": ["marcacao", "citacao", "nome", "continuacao"],
 }
 OBRIGATORIOS = ["nome", "conversa_id", "endereco", "persona_nome", "persona_tokens", "persona_autores",
@@ -49,6 +49,7 @@ def _validar(bruto):
         raise ErroAtento(f"configuração com chave desconhecida: {', '.join(desconhecidas)}")
     _validar_nome(cfg)
     _validar_envio(cfg)
+    _validar_pesquisa(cfg)
     _validar_perfil(cfg)
     return cfg
 
@@ -88,6 +89,12 @@ def _validar_perfil(cfg):
             re.compile(expressao)
         except re.error:
             raise ErroAtento("`nome_regex` não é uma expressão válida")
+
+
+def _validar_pesquisa(cfg):
+    """Mesmo motivo do envio: `pesquisa_web = "false"` não pode ligar a pesquisa."""
+    if not isinstance(cfg["pesquisa_web"], bool):
+        raise ErroAtento("`pesquisa_web` deve ser true ou false, sem aspas")
 
 
 def _validar_envio(cfg):
