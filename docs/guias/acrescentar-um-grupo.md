@@ -74,7 +74,7 @@ O Tick passa a percorrer um Grupo a mais. O teto de tempo do agendador é maior 
 
 ## 5. Conferir a menção
 
-O número que o WhatsApp escreve numa menção pode ser o telefone ou um identificador de conta de 15 dígitos, e pode não ser o que você espera. **Rode (ou espere) um primeiro Tick antes de qualquer mensagem de teste:** o Tick de um Grupo novo só marca o ponto de partida da leitura, e o que chegou antes dele não é lido. Depois peça a alguém que mencione a Persona no grupo, espere o próximo Tick e leia o número que chegou:
+O número que o WhatsApp escreve numa menção pode ser o telefone ou um identificador de conta de 15 dígitos, e pode não ser o que você espera. **Rode (ou espere) um primeiro Tick antes de qualquer mensagem de teste:** o Tick de um Grupo novo só marca o ponto de partida da leitura, e o que chegou antes dele não é lido. Depois peça a alguém que mencione a Persona no grupo, espere o próximo Tick, **depois do Debounce** (`debounce_s`, 45 segundos por padrão; um Tick rodado antes não trata a mensagem), e leia o número que chegou:
 
 ```bash
 grep mencao_desconhecida ~/.local/state/atento/grupo-exemplo/decisoes.jsonl | tail -n 3
@@ -84,7 +84,7 @@ O campo `numeros` traz o que o WhatsApp escreveu. Acrescente esse valor, entre a
 
 ## 6. Testar sem enviar
 
-Peça ao dono duas ou três perguntas ao grupo, citando a Persona pelo nome. **Nada aparece no grupo**, então avise que é um teste. Espere o próximo Tick e leia o que ela teria respondido:
+Peça ao dono duas ou três perguntas ao grupo, citando a Persona pelo nome. **Nada aparece no grupo**, então avise que é um teste. Espere o próximo Tick, depois do Debounce, e leia o que ela teria respondido:
 
 ```bash
 tail -n 5 ~/.local/state/atento/grupo-exemplo/decisoes.jsonl

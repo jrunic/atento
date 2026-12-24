@@ -63,7 +63,7 @@ Esperado: `True True`.
 
 ## 4. Ver o efeito sem enviar
 
-Espere o próximo Tick (num Grupo que nunca rodou, o primeiro Tick só marca o ponto de partida da leitura: rode-o antes de simular a pergunta) e leia a Trilha de Decisões do Grupo, que fica na pasta de estado dele:
+Espere o próximo Tick, **depois do Debounce** (`debounce_s`, 45 segundos por padrão: a mensagem só é avaliada depois dele; um Tick rodado antes não a trata) (num Grupo que nunca rodou, o primeiro Tick só marca o ponto de partida da leitura: rode-o antes de simular a pergunta) e leia a Trilha de Decisões do Grupo, que fica na pasta de estado dele:
 
 ```bash
 tail -n 5 ~/.local/state/atento/<nome-do-grupo>/decisoes.jsonl
