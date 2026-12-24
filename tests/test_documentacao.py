@@ -15,6 +15,36 @@ def le(*partes):
         return f.read()
 
 
+def documentos():
+    """Todo o texto público do repositório: guias, referências, explicações, domínio, exemplos e glossário."""
+    achados = []
+    for raiz, _, nomes in os.walk(os.path.join(RAIZ, "docs")):
+        achados += [os.path.join(raiz, n) for n in nomes if n.endswith(".md")]
+    achados += [os.path.join(RAIZ, "exemplos", n) for n in os.listdir(os.path.join(RAIZ, "exemplos"))
+                if n.endswith((".md", ".toml", ".py", ".txt"))]
+    achados.append(os.path.join(RAIZ, "GLOSSARIO.md"))
+    achados = [a for a in sorted(achados) if os.path.isfile(a)]
+    return [(os.path.relpath(a, RAIZ), open(a, encoding="utf-8").read()) for a in achados]
+
+
+def sem_frontmatter(texto):
+    return re.sub(r"\A---\n.*?\n---\n", "", texto, flags=re.S)
+
+
+def linhas_de_prosa(texto):
+    """Cada linha de prosa, ou None onde há linha vazia, bloco de comando, tabela ou título."""
+    saida, em_bloco = [], False
+    for linha in sem_frontmatter(texto).splitlines():
+        if linha.startswith("```"):
+            em_bloco = not em_bloco
+            saida.append(None)
+        elif em_bloco or not linha.strip() or linha.startswith(("|", "#")):
+            saida.append(None)
+        else:
+            saida.append(linha.strip())
+    return saida
+
+
 class Documentacao(unittest.TestCase):
     def test_toda_chave_de_configuracao_esta_na_referencia(self):
         referencia = le("docs", "referencias", "configuracao-de-um-grupo.md")
@@ -111,22 +141,74 @@ class Documentacao(unittest.TestCase):
             self.assertIn(termo, ref)
 
     def test_nada_do_servidor_real_vai_para_a_documentacao(self):
-        # os nomes proibidos ficam como hash: o teste de um repositório público não pode listá-los
+        # os nomes proibidos ficam como hash: o teste de um repositório público não pode listá-los. Só cobrem três
+        # nomes; o resto da lista é da varredura do repositório (scripts/varredura.py), que não roda no CI.
         proibidas = {"99528fd3576f987cfa8eaebdb5242ac0d30906b93fa5f53cb6e28faac0260121", "47612b3175fece07f6c3e91992412c5b16ca88a9068cb72fecbcf653eb5ffcd7", "04263f612337d1aacfcfa14881c7e2be0d7f5e4958a1bd4c08d5de2fd95321f9"}
-        for partes in (("guias", "instalar-em-servidor.md"), ("referencias", "ambiente-de-um-servidor.md")):
-            texto = le("docs", *partes)
+        for caminho, texto in documentos():
+            corpo = sem_frontmatter(texto)
             sem_acento = unicodedata.normalize("NFKD", texto.lower()).encode("ascii", "ignore").decode()
             achadas = [p for p in re.findall(r"[a-z0-9]+", sem_acento)
                        if hashlib.sha256(p.encode()).hexdigest() in proibidas]
-            self.assertEqual(achadas, [], partes[-1])
-            self.assertIsNone(re.search(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", texto), partes[-1])
-            self.assertNotIn("castor.json", texto, partes[-1])
+            self.assertEqual(achadas, [], caminho)
+            ips = [i for i in re.findall(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", texto)
+                   if not i.startswith(("127.", "0."))]  # endereço de loopback não é de servidor nenhum
+            self.assertEqual(ips, [], caminho)
+            self.assertNotIn("castor.json", texto, caminho)
+            sem_id = re.sub(r"(?m)^id: \d+$", "", texto)  # o `id` do frontmatter tem 12 dígitos e não é telefone
+            telefones = (re.findall(r"(?<!\d)\d{10,}(?!\d)", sem_id)  # número corrido, de qualquer tamanho
+                         + re.findall(r"(?<!\d)\+?\d{2}[ .-]?\(?\d{2}\)?[ .-]?9?\d{4}[ .-]?\d{4}(?!\d)", sem_id))
+            reais = [n for n in telefones if "00000000" not in n and len(re.sub(r"\D", "", n)) >= 10]
+            self.assertEqual(reais, [], f"{caminho}: número que não parece sintético")
+
+    def test_todo_link_relativo_dos_documentos_resolve(self):
+        for caminho, texto in documentos():
+            for alvo in re.findall(r"\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)", sem_frontmatter(texto)):
+                if alvo.startswith(("http://", "https://", "mailto:")):
+                    continue
+                arquivo, _, ancora = alvo.partition("#")
+                destino = os.path.normpath(os.path.join(RAIZ, os.path.dirname(caminho), arquivo)) if arquivo \
+                    else os.path.join(RAIZ, caminho)
+                self.assertTrue(os.path.exists(destino), f"{caminho}: link quebrado para {alvo}")
+                if ancora and destino.endswith(".md"):
+                    with open(destino, encoding="utf-8") as f:
+                        titulos = [re.sub(r"[^\w\- ]", "", t.lower()).strip().replace(" ", "-")
+                                   for t in re.findall(r"(?m)^#{1,6} +(.+?)\s*$", sem_frontmatter(f.read()))]
+                    self.assertIn(ancora, titulos, f"{caminho}: âncora inexistente em {alvo}")
+
+    def test_nenhuma_prosa_de_tres_linhas_se_repete_entre_documentos(self):
+        vistas = {}
+        for caminho, texto in documentos():
+            if not caminho.endswith(".md"):
+                continue
+            linhas = linhas_de_prosa(texto)
+            for i in range(len(linhas) - 2):
+                trio = tuple(linhas[i:i + 3])
+                if None in trio:
+                    continue
+                outro = vistas.setdefault(trio, caminho)
+                self.assertEqual(outro, caminho, f"{caminho} repete três linhas de {outro}: {trio[0][:60]}")
+            for linha in linhas:  # o parágrafo escrito numa linha só: uma linha longa repetida vale por três
+                if linha and len(linha) >= 200:
+                    outro = vistas.setdefault(("longa", linha), caminho)
+                    self.assertEqual(outro, caminho, f"{caminho} repete um parágrafo de {outro}: {linha[:60]}")
 
     def test_o_guia_diz_como_a_falha_aparece_e_o_wrapper_so_carrega_a_chave_pelo_nome(self):
         guia = le("docs", "guias", "instalar-em-servidor.md")
         for termo in ("como a falha aparece", "exatamente uma linha", "ausente", "vazia"):
             self.assertIn(termo, guia)
         self.assertNotIn('echo "$MALOTE', guia)
+
+    def test_a_referencia_do_exemplo_cita_os_comandos_e_as_versoes_medidas(self):
+        ref = le("docs", "referencias", "exemplo-grupo.md")
+        for comando in ("listar", "criar", "sondar", "ligar", "parar", "religar"):
+            self.assertIn(f"`{comando}", ref)
+        for versao in ("0.20.0", "0.56.0"):
+            self.assertIn(versao, ref)
+
+    def test_o_glossario_separa_as_duas_travas(self):
+        g = le("GLOSSARIO.md")
+        self.assertIn("**Trava de execução**", g)
+        self.assertIn("**Trava do modelo**", g)
 
 
 if __name__ == "__main__":
