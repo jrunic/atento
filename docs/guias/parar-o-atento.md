@@ -20,6 +20,7 @@ A Parada de Emergência é um arquivo. Presente, o Tick sai com código 0 sem le
 - **Um Grupo:** crie `PARAR` dentro da pasta de estado dele (`<pasta de estado>/<nome do Grupo>/`).
 
 ```bash
+mkdir -p ~/.local/state/atento
 touch ~/.local/state/atento/PARAR
 ```
 

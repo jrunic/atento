@@ -84,7 +84,7 @@ O campo `numeros` traz o que o WhatsApp escreveu. Acrescente esse valor, entre a
 
 ## 6. Testar sem enviar
 
-Peça ao dono duas ou três perguntas ao grupo, citando a Persona pelo nome. **Nada aparece no grupo**, então avise que é um teste. Espere o próximo Tick e leia o que ela teria respondido:
+Rode (ou espere) um primeiro Tick antes das perguntas: o Tick de um Grupo novo só marca o ponto de partida da leitura, e o que chegou antes dele não é respondido. Depois peça ao dono duas ou três perguntas ao grupo, citando a Persona pelo nome. **Nada aparece no grupo**, então avise que é um teste. Espere o próximo Tick e leia o que ela teria respondido:
 
 ```bash
 tail -n 5 ~/.local/state/atento/grupo-exemplo/decisoes.jsonl

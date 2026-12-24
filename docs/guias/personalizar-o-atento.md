@@ -52,6 +52,7 @@ O Atento decide quando chamar o modelo e é o programa quem envia. Ele **não** 
 A Parada de Emergência é um arquivo, e deve funcionar antes de você mexer em qualquer coisa. O comando e o que ela não alcança estão em [Parar o Atento](parar-o-atento.md). Para provar na sua instalação, com o wrapper do Tick (veja [Instalar o Atento em um servidor](instalar-em-servidor.md#5-o-wrapper-do-tick)); se o agendador estiver ligado, ele também vai ver a Parada, e é o esperado:
 
 ```bash
+mkdir -p ~/.local/state/atento
 touch ~/.local/state/atento/PARAR
 ~/.local/bin/atento-tick; echo "saída $?"
 rm ~/.local/state/atento/PARAR
