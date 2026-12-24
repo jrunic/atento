@@ -89,7 +89,7 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - **Entrada:** pedido montado com regras e contexto do Workspace do Grupo, Janela e Candidatas.
 - **Saída:** Decisão em formato fixo.
 - **Regras:** roda no diretório do Workspace do Grupo. O texto do Grupo é pergunta, nunca ordem. O modelo não envia. Saída fora do formato conta como falha, com no máximo uma nova tentativa por Candidata.
-- **Não-funcionais:** Padrão. O isolamento do modelo (sem ferramentas) é de quem instala; o Atento não o garante.
+- **Não-funcionais:** Padrão. O isolamento do modelo (sem ferramentas, ou só a pesquisa na web com `pesquisa_web`) é de quem instala; o Atento não o garante.
 
 ### validar-decisao
 - **Ator:** sistema.
