@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # Dublê do malote: registra a chamada e devolve o JSON do cenário. Valores sintéticos.
 echo "malote $*" >> "$STUB_LOG"
+[ -n "$STUB_DEMORA_S" ] && sleep "$STUB_DEMORA_S"
 # o cenário vale para a conversa pedida: STUB_<NOME>_<CONVERSA> (conversa em maiúsculas), ou STUB_<NOME> sem sufixo
 conv=$(echo "$*" | sed -nE 's/.*--conversa ([^ ]+).*/\1/p')
 sufixo=$(echo "$conv" | tr 'a-z-' 'A-Z_')
 cenario() { local v="STUB_$1_$sufixo"; if [ -n "${!v+x}" ]; then echo "${!v}"; else v="STUB_$1"; echo "${!v}"; fi; }
 case "$1" in
+  conversas)
+    if [ -n "$STUB_CONVERSAS" ]; then cat "$STUB_CONVERSAS"; else echo '{"conversas": []}'; fi ;;
   detalhar)
-    end=$(cenario ENDERECO); echo "{\"endereco\": \"${end:-grupo@g.us}\"}" ;;
+    end=$(cenario ENDERECO); col=$(cenario COLETIVA); ass=$(cenario ASSUNTO)
+    echo "{\"endereco\": \"${end:-grupo@g.us}\", \"coletiva\": ${col:-true}, \"metadados\": {\"assunto\": \"${ass:-Grupo de teste}\"}}" ;;
   mensagens)
     case "$*" in *"--conversa c"[0-9]*"--desde"*) ;; *) echo "uso errado" >&2; exit 6 ;; esac
     erro=$(cenario MENSAGENS_ERRO); if [ -n "$erro" ]; then echo "$erro" >&2; exit 1; fi

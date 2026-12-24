@@ -100,6 +100,14 @@ O máximo de Envios por hora somando todos os Grupos que enviam (chave `max_resp
 Arquivo que, presente, faz o Tick sair sem ler o malote, sem enviar e sem chamar o modelo. Há um global, que para todos os Grupos, e um por Grupo. Vale no início do Tick, antes da consulta ao modelo e antes de cada Envio. Ao religar, o Atento recomeça do presente.
 *Evitar*: kill switch, pausa.
 
+**Trava de execução**:
+O que impede dois Ticks de rodarem ao mesmo tempo e põe um teto no tempo de um Tick preso. É de quem agenda o Tick (o `flock` do cron, o timer do systemd, o castor), não do Atento.
+*Evitar*: lock, mutex, "a trava" sem qualificar.
+
+**Trava do modelo**:
+O que nega ao modelo as ferramentas que não são a pesquisa na web, na sessão do Workspace do Grupo. É do cliente do agente (permissões e hook da pasta do Grupo), não do Atento, e vale só para o cliente em que foi medida.
+*Evitar*: sandbox, isolamento (isolamento é o conjunto do que o Atento não garante), "a trava" sem qualificar.
+
 **Dry-run**:
 Modo padrão: decide e registra o que enviaria, mas não envia. Enviar é opt-in.
 *Evitar*: simulação, teste.
@@ -139,7 +147,8 @@ O pedido de envio ao malote, com identificador derivado da mensagem provocadora,
 ## Relações
 
 - Um **Grupo** tem um **Perfil de Disparo**, um **Workspace do Grupo**, um **Cursor** e um **Limite do Grupo**.
-- Um **Tick** percorre N **Grupos** e respeita um **Limite Total**.
+- Um **Tick** percorre N **Grupos**, respeita um **Limite Total** e roda sob uma **Trava de execução**.
+- Um **Workspace do Grupo** roda o modelo sob a **Trava do modelo**.
 - Um **Lote** tem de uma a N **Candidatas** (N é o teto do Lote) e uma **Janela**.
 - Uma **Decisão** tem **Respostas** e **Silêncios**, cada um ligado a uma **Candidata** pela **Ref**.
 

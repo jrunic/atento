@@ -24,10 +24,6 @@ provider = "provider-exemplo"
 modelo = "modelo-exemplo"
 modo = "default"
 
-# Variáveis de ambiente repassadas ao modelo (por exemplo, para tirar ferramentas e credenciais da sessão)
-[ambiente]
-EXEMPLO_SEM_FERRAMENTAS = "1"
-
 # Envio: desligado por padrão. É a única chave que liga o envio. Ligue só depois de conferir a Trilha em dry-run.
 # enviar = false
 # configuracao_envio = "apelido-da-configuracao-do-malote"   # obrigatória com enviar = true
@@ -44,3 +40,8 @@ EXEMPLO_SEM_FERRAMENTAS = "1"
 # espera_do_modelo_s = 40
 # prazo_total_s = 100
 # retencao_trilha_dias = 30
+
+# Tabela sempre por último: toda chave escrita depois dela vira variável de ambiente do modelo, sem erro.
+# Variáveis de ambiente repassadas ao modelo (por exemplo, para tirar ferramentas e credenciais da sessão)
+[ambiente]
+EXEMPLO_SEM_FERRAMENTAS = "1"

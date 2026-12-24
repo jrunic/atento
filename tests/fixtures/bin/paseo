@@ -4,17 +4,34 @@
 echo "paseo $* [cwd=$PWD]" >> "$STUB_LOG"
 case "$1" in
   run)
+    sonda=$(echo "$*" | sed -nE 's/.*--label atento-sonda=([^ ]+).*/\1/p')
+    if [ -n "$sonda" ]; then  # a sonda do exemplo: registra o agente, atrasa, falha ou devolve o cenário
+      python3 "$(dirname "$0")/paseo_workspace.py" agente novo "atento-sonda=$sonda"
+      [ -n "$STUB_GANCHO" ] && sh "$STUB_GANCHO"
+      [ -n "$STUB_DEMORA_S" ] && sleep "$STUB_DEMORA_S"
+      [ -n "$STUB_PASEO_RC" ] && { echo "falha simulada" >&2; exit "$STUB_PASEO_RC"; }
+      [ -n "$STUB_SONDA_SEMJSON" ] && { echo "sem resposta"; exit 0; }
+      exec python3 "$(dirname "$0")/paseo_workspace.py" agente sonda
+    fi
     [ -n "$STUB_PASEO_RC" ] && { echo "falha simulada" >&2; exit "$STUB_PASEO_RC"; }
     grupo=$(echo "$*" | sed -nE 's/.*--label atento(-repeticao)?=([^ ]+).*/\2/p' | tr 'a-z-' 'A-Z_')
     v="STUB_DECISAO_$grupo"
     if [ -n "${!v}" ]; then cat "${!v}"; else cat "$STUB_DECISAO"; fi ;;
-  ls)  # os agentes de cada rótulo: STUB_AGENTES_ATENTO (Tick) e STUB_AGENTES_REPETICAO; sem o cenário, um agente.
+  ls)  case "$*" in *"--label atento-sonda="*)  # agentes da sonda: o estado do falso (e, como o real, sem --background vem vazio)
+         case "$*" in *"--background"*) ;; *) exit 0 ;; esac
+         [ -n "$STUB_LS_RC" ] && { echo "falha simulada" >&2; exit "$STUB_LS_RC"; }
+         rot=$(echo "$*" | sed -nE 's/.*--label (atento-sonda=[^ ]+).*/\1/p')
+         exec python3 "$(dirname "$0")/paseo_workspace.py" agente ls "$rot" ;; esac
+       # os agentes de cada rótulo: STUB_AGENTES_ATENTO (Tick) e STUB_AGENTES_REPETICAO; sem o cenário, um agente.
        # Como o paseo de verdade: o workspace do Grupo é de segundo plano, e sem --background a lista vem vazia.
        case "$*" in *"--background"*) ;; *) exit 0 ;; esac
        case "$*" in
          *"--label atento-repeticao="*) echo "${STUB_AGENTES_REPETICAO-agente1}" ;;
          *) echo "${STUB_AGENTES_ATENTO-agente1}" ;;
        esac ;;
-  workspace) cat "${STUB_WORKSPACES:-/dev/null}" ;;
+  agent|archive)  # arquivar um agente: tira do estado do falso (e deixa o registro no log)
+       [ -n "$STUB_ARCHIVE_RC" ] && { echo "falha simulada" >&2; exit "$STUB_ARCHIVE_RC"; }
+       id=$(echo "$*" | sed -E 's/.* ([^ ]+)$/\1/'); python3 "$(dirname "$0")/paseo_workspace.py" agente archive "$id" ;;
+  workspace) exec python3 "$(dirname "$0")/paseo_workspace.py" "$@" ;;
   *)   : ;;
 esac
