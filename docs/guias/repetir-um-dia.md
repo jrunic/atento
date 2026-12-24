@@ -20,12 +20,13 @@ Use para medir uma mudança de Perfil de Disparo antes de ligá-la.
 
 - O dia a repetir está inteiro no Acervo que a sua chave do malote alcança. O relato diz quantas mensagens leu e onde o dia fica mais de 3 horas sem mensagem; dia sem nenhuma mensagem é recusado.
 - O arquivo de configuração do Grupo, no formato de [configuração de um Grupo](../referencias/configuracao-de-um-grupo.md), com `pasta`, `regras` e `workspace` como no Tick.
+- Rode de dentro do clone do Atento, com as variáveis do malote no ambiente (o produto não é instalado como pacote, por isso o `PYTHONPATH=src`).
 - Sem a Parada de Emergência: com ela, a repetição não consulta o modelo (a opção `--sem-modelo` continua valendo).
 
 ## Ver os Gatilhos de um dia, sem custo
 
 ```bash
-python3 -m atento repetir-dia ~/.config/atento/meu-grupo.toml --dia 2026-12-14 --sem-modelo
+PYTHONPATH=src python3 -m atento repetir-dia ~/.config/atento/meu-grupo.toml --dia 2026-12-14 --sem-modelo
 ```
 
 Mostra as Candidatas do dia e o Gatilho de cada uma, as provocações que a Persona respondeu na época e o Gatilho não apontou, e o que as guardas descartaram. Não chama o Paseo nem lê os participantes: roda na hora, em qualquer máquina com acesso ao malote.
@@ -33,17 +34,17 @@ Mostra as Candidatas do dia e o Gatilho de cada uma, as provocações que a Pers
 ## Ver as Decisões do modelo
 
 ```bash
-python3 -m atento repetir-dia ~/.config/atento/meu-grupo.toml --dia 2026-12-14
+PYTHONPATH=src python3 -m atento repetir-dia ~/.config/atento/meu-grupo.toml --dia 2026-12-14
 ```
 
 Consulta o modelo uma vez por passo que tem Candidata, e diz antes quantas consultas faz (cerca de 11 segundos cada). Cada Candidata mostra se o modelo responderia ou calaria. Compare com a **Fala de então**: a fala da Persona até 2 minutos depois da mensagem, o que ela fez na época.
 
 ## Medir um Perfil novo
 
-Copie o arquivo do Grupo, mude só o Perfil (por exemplo, `gatilhos`) e passe a cópia:
+Copie o arquivo do Grupo **para fora do diretório de configuração** (por exemplo, `~/medicao/`): o Tick lê todo `.toml` dali como um Grupo, e a cópia repetiria o `nome`, o `endereco` e a `pasta` do original, o que faz o Tick recusar todos os Grupos. Mude só o Perfil (por exemplo, `gatilhos`) e passe a cópia, com o caminho dos dois arquivos:
 
 ```bash
-python3 -m atento repetir-dia meu-grupo.toml --dia 2026-12-14 --alternativa perfil-novo.toml
+PYTHONPATH=src python3 -m atento repetir-dia ~/medicao/meu-grupo.toml --dia 2026-12-14 --alternativa ~/medicao/perfil-novo.toml
 ```
 
 O dia é lido uma vez e aplicado às duas configurações. O relato traz as duas colunas e onde elas divergem: Candidatas que só uma aponta, Gatilhos que diferem e Decisões que diferem. A alternativa só pode mudar o Perfil e os parâmetros dele, a Janela, o teto do Lote, a idade máxima, o Debounce e o modelo; qualquer outra diferença é recusada com o nome da chave.

@@ -43,14 +43,14 @@ Para um Gatilho **sem parâmetro**, a mudança toca três lugares:
 
 ## 3. Um exemplo: o Gatilho `pergunta`
 
-Regra: a mensagem termina em `?`. Primeiro o teste, que tem de falhar:
+Regra: a mensagem termina em `?`. Primeiro o teste, num arquivo novo em `tests/`, no estilo de `tests/test_perfil.py` (dele vêm `com`, que monta a configuração com a lista `gatilhos`, e `msg`, de `tests/auxiliar.py`). Ele tem de falhar:
 
 ```python
 def test_a_mensagem_que_termina_em_interrogacao_provoca(self):
     self.assertEqual(tipo_de_provocacao(com("pergunta"), [msg(1, "a1", "vamos quando?", 2)], 0), "pergunta")
 ```
 
-Rode-o e confirme que falha porque o Gatilho não existe (`None != 'pergunta'`), não por erro de digitação. Depois o reconhecimento, em `tipo_de_provocacao`, **antes** da continuação (a ordem do `if` é a precedência):
+Rode-o e confirme que falha porque o Gatilho não existe (`None != 'pergunta'`), não por erro de digitação. Depois o reconhecimento, em `tipo_de_provocacao`, **logo antes** da linha `if "continuacao" not in ligados:` (a ordem dos `if` é a precedência; depois dessa linha, o Gatilho novo só valeria com a `continuacao` ligada):
 
 ```python
     if "pergunta" in ligados and texto.rstrip().endswith("?"):
@@ -70,19 +70,33 @@ Documente a chave nova em [Configuração de um Grupo](../referencias/configurac
 
 ## 5. Medir antes de ligar
 
-Copie o arquivo do Grupo, ponha o Gatilho novo na lista `gatilhos` da cópia e repita um dia:
+Copie o arquivo do Grupo **para fora do diretório de configuração** (o Tick lê todo `.toml` dali como um Grupo, e a cópia faria o Tick recusar todos), ponha o Gatilho novo na lista `gatilhos` da cópia e repita um dia. Rode de dentro do fork, com as variáveis do malote no ambiente:
 
 ```bash
-python3 -m atento repetir-dia meu-grupo.toml --dia 2026-12-14 --sem-modelo --alternativa perfil-novo.toml
+mkdir -p ~/medicao
+cp ~/.config/atento/meu-grupo.toml ~/medicao/meu-grupo.toml
+cp ~/medicao/meu-grupo.toml ~/medicao/perfil-novo.toml   # edite a lista gatilhos desta cópia
+PYTHONPATH=src python3 -m atento repetir-dia ~/medicao/meu-grupo.toml --dia 2026-12-14 --sem-modelo --alternativa ~/medicao/perfil-novo.toml
 ```
 
 No relato, procure "Candidatas só na alternativa": são as mensagens que o Perfil novo passa a apontar, com a hora e o Gatilho. Confira se são as que você queria e se não apontou mensagens demais. Tire `--sem-modelo` para ver as Decisões do modelo (uma consulta por Candidata). Como ler o relato e o que a repetição não reproduz: [Repetir um dia](repetir-um-dia.md). Só depois de medir, liste o Gatilho em `gatilhos` do Grupo que vai usá-lo.
 
-## 6. Mensagem agendada por data não é Gatilho
+## 6. Rodar o fork na instalação
 
-Um aviso por data (por exemplo, o resumo do roteiro do dia) não é provocação: ninguém chamou a Persona. Fica **fora do Atento**, como um programa próprio que escreve com o modelo e envia pelo malote com o Envio idempotente. O modelo nunca envia: quem envia é o programa.
+A instalação roda o código do clone em `~/atento`: o wrapper do Tick faz `cd ~/atento`. Para o Grupo usar o Gatilho novo, esse clone tem de ser o seu fork. Em ordem, e sem pôr o Gatilho em `gatilhos` antes do passo 4:
 
-## 7. Entregar
+1. `git -C ~/atento remote add meu-fork <url-do-seu-fork>` e `git -C ~/atento fetch meu-fork`.
+2. Marque uma versão no fork e faça `git -C ~/atento checkout <versão>`: a instalação roda uma versão marcada ([Clonar numa versão marcada](instalar-em-servidor.md#1-clonar-numa-versão-marcada)).
+3. Rode a suíte no Python do servidor ([Rodar a suíte](instalar-em-servidor.md#2-rodar-a-suíte-no-python-do-servidor)).
+4. Com o Grupo em dry-run, rode um Tick e confira que sai com 0. Só então ponha o Gatilho novo em `gatilhos` de um Grupo.
+
+Para voltar, tire o Gatilho de `gatilhos` e faça `git -C ~/atento checkout <versão anterior>`. Com o Gatilho listado e o código antigo, o Grupo aborta em todo Tick ("`gatilhos` com valor desconhecido").
+
+## 7. Mensagem agendada por data não é Gatilho
+
+Um aviso por data (por exemplo, um resumo do dia) não é provocação: ninguém chamou a Persona. Fica **fora do Atento**, como um programa próprio que escreve com o modelo e envia pelo malote com o Envio idempotente. O modelo nunca envia: quem envia é o programa.
+
+## 8. Entregar
 
 Mantenha o fork atualizado com o repositório original, rode a suíte antes de cada mudança e documente a chave ou o Gatilho novo. Se a mudança serve a mais gente, abra um pull request.
 

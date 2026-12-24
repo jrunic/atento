@@ -30,10 +30,10 @@ Provider com cliente de modelo de linha de comando, modo de permissão `default`
 
 ## O que o Atento não isola
 
-- **As ferramentas do provider.** O agente tem `Bash`, escrita e as ferramentas de servidores injetados no daemon. A única trava é o pedido de permissão do modo `default`.
+- **As ferramentas do provider.** O agente tem `Bash`, escrita e as ferramentas de servidores injetados no daemon. A Trava do modelo que o exemplo cria (permissões e hook da pasta do Grupo) e o pedido de permissão do modo `default` são o que segura; a sonda mede os dois.
 - **O contexto que o provider injeta.** Numa pergunta neutra, o inventário do que a sessão recebeu trouxe o perfil do usuário e do agente que o provider carrega, e nenhum índice de clientes. É uma amostra por provider: meça o do seu antes de ligar o envio.
 - **A memória do cliente do modelo.** Fica no disco do usuário, uma entrada por pasta. Quem lê a casa do usuário lê a memória.
-- **O alcance do agente sobre a casa do usuário.** Se o modo deixar de pedir permissão, o agente alcança tudo o que o usuário alcança, inclusive o arquivo de ambiente do malote com a Chave de Acesso. A trava é o modo; trocar `modo` na configuração ou a política do provider a desfaz.
+- **O alcance do agente sobre a casa do usuário.** Se o modo deixar de pedir permissão, o agente alcança tudo o que o usuário alcança, inclusive o arquivo de ambiente do malote com a Chave de Acesso. A Trava do modelo depende do modo e do cliente do agente; trocar `modo` na configuração ou a política do provider a desfaz.
 - **O arquivo de ambiente do malote.** O Atento nunca o lê: o wrapper o lê e entrega só o valor ao Tick. O arquivo tem o modo do usuário, não mais restrito.
 
 Para um isolamento por construção, rode o Tick num usuário que não tenha segredo além do necessário, e dê ao Atento uma Chave de Acesso própria, com o menor alcance que o malote permitir.

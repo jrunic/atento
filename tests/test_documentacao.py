@@ -219,13 +219,15 @@ OBRIGATORIOS_POR_GUIA = {
     "personalizar-o-atento.md": ["O que o Atento não isola", "O que quem administra a instalação faz sozinha",
                                  "O que pede quem mantém o código", "Parada de Emergência"],
     "mudar-regras-e-contexto-de-um-grupo.md": ["Limite Total", "aborta o Grupo", "com e sem acento", "`[ambiente]`",
-                                               "repetir-um-dia.md#medir-um-perfil-novo", "não reproduz"],
+                                               "repetir-um-dia.md#medir-um-perfil-novo", "não reproduz", "aspas simples", "nunca vira `true` à mão"],
     "acrescentar-um-grupo.md": ["fora de repositório git", "nunca é a de um projeto real", "persona_tokens",
-                                "--background", "sonda", "não se delega a um agente", "Parada de Emergência"],
+                                "--background", "sonda", "não se delega a um agente", "Parada de Emergência", "dono do Grupo",
+                                "mencao_desconhecida", "Refazer o teto e o intervalo"],
     "criar-gatilho-ou-perfil-novo.md": ["lista padrão", "conta no GitHub", "fora do Atento", "repetir-dia",
-                                        "tipo_de_provocacao", "MUDAM", "PADROES"],
+                                        "tipo_de_provocacao", "MUDAM", "PADROES", "para fora do diretório de configuração", "remote add",
+                                        "logo antes"],
     "agendar-o-tick.md": ["Trava de execução", "teto de tempo", "Parada de Emergência", "flock -n", "timeout 110",
-                          "TimeoutStartSec", "castor"],
+                          "TimeoutStartSec", "castor", "ultimo_tick_ok_ms", "XDG_RUNTIME_DIR"],
 }
 
 # hash de cada bloco que o guia copia de uma medição (a pasta do projeto, que não existe no CI, guarda os arquivos)
@@ -268,6 +270,12 @@ class GuiasDeCustomizacao(unittest.TestCase):
         texto = self.guia("primeiro-tick-em-dry-run.md")
         self.assertIn("agendar-o-tick.md", texto)
         self.assertNotIn("* * * * * flock", texto)
+
+    def test_o_guia_de_repeticao_roda_de_dentro_do_clone_e_copia_para_fora_da_configuracao(self):
+        texto = self.guia("repetir-um-dia.md")
+        self.assertNotIn("\npython3 -m atento repetir-dia", texto)  # sempre com PYTHONPATH=src
+        self.assertIn("PYTHONPATH=src python3 -m atento repetir-dia", texto)
+        self.assertIn("para fora do diretório de configuração", texto)
 
     def test_o_readme_aponta_para_a_entrada(self):
         self.assertIn("docs/guias/personalizar-o-atento.md", le("README.md"))

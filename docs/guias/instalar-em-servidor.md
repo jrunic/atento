@@ -12,7 +12,7 @@ tags: [guia, instalacao, servidor, dry-run]
 
 # Instalar o Atento em um servidor
 
-Instalação em dry-run: o Tick lê o malote e decide, mas nada é enviado (`enviar = false`). Ligar o envio é outro passo, depois de conferir a Trilha.
+Instalação em dry-run: o Tick lê o malote e decide, mas nada é enviado (`enviar = false`). Ligar o envio é outro passo, depois de conferir a Trilha, e se faz pelo comando `ligar`, que roda a sonda ([Acrescentar um Grupo](acrescentar-um-grupo.md#7-ligar-o-envio)).
 
 ## Antes de começar
 
@@ -63,7 +63,7 @@ Um arquivo em `~/.config/atento/<nome-do-grupo>.toml`. Chaves em [Configuração
 
 - `modelo` é obrigatório: sem ele o provider usa o padrão dele, que costuma ser o mais barato.
 - `enviar = false`, e sem `configuracao_envio`.
-- `nome_regex` casa o nome da Persona **com e sem acento**: quem escreve no celular costuma omitir o acento. Para uma Persona chamada "Ágata", use `(?i)\b[áa]gata\b`. Teste a expressão com as duas grafias antes de agendar.
+- `nome_regex` casa o nome da Persona **com e sem acento**: quem escreve no celular costuma omitir o acento. Para uma Persona chamada "Ágata", use `nome_regex = '(?i)\b[áa]gata\b'`, entre aspas **simples** (entre aspas duplas o `\b` vira outro caractere e a expressão nunca casa). Teste a expressão lida do arquivo, com as duas grafias, como em [Mudar as regras e o contexto de um Grupo](mudar-regras-e-contexto-de-um-grupo.md#2-mudar-chaves-do-grupo).
 - `workspace` é o id do passo 3, e `pasta` é a pasta do passo 3.
 
 Confira a configuração sem chamar nada:
@@ -74,7 +74,7 @@ cd ~/atento && PYTHONPATH=src python3 -c "from atento.configuracao import carreg
 
 ## 5. O wrapper do Tick
 
-O agendador chama um wrapper, não o Atento direto. Ele entrega ao Atento a chave e o endereço do malote, lendo-os de um arquivo de ambiente, e não imprime nenhum valor.
+O agendador chama um wrapper, não o Atento direto. Ele entrega ao Atento a chave e o endereço do malote, lendo-os de um arquivo de ambiente, e não imprime nenhum valor. Grave-o em `~/.local/bin/atento-tick` e dê a ele a permissão de execução só do usuário: `chmod 700 ~/.local/bin/atento-tick`. É esse o caminho que os guias de agendamento chamam.
 
 ```bash
 #!/usr/bin/env bash
@@ -109,12 +109,7 @@ Atenção: se o seu cliente do malote relê o próprio arquivo de ambiente antes
 
 ## 6. Agendar com trava
 
-Qualquer agendador que não empilhe execuções serve (`flock -n` no cron, timer do systemd). Duas contas:
-
-- **O teto de cada execução é maior que a soma dos `prazo_total_s` dos Grupos.** Cada Grupo pode levar até o prazo dele no mesmo Tick.
-- **O intervalo é maior que o teto.** Assim uma execução termina, ou é morta pelo teto, antes de a próxima começar.
-
-Com um Grupo de `prazo_total_s = 100`: teto de 110 s e intervalo de 2 minutos.
+O Atento não agenda: quem agenda traz a Trava de execução e o teto de tempo. Cron, timer do systemd e castor, com o teto e o intervalo para um ou mais Grupos, estão em [Agendar o Tick](agendar-o-tick.md).
 
 ## 7. Como a falha aparece
 

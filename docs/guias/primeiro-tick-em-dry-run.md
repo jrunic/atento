@@ -12,7 +12,7 @@ tags: [guia, dry-run]
 
 # Primeiro Tick em dry-run
 
-O dry-run decide e registra. Não envia nada. O envio só liga com `enviar = true` na configuração do Grupo, e esta configuração de exemplo o deixa desligado.
+O dry-run decide e registra. Não envia nada. O envio só liga com `enviar = true` na configuração do Grupo, que o comando `ligar` grava depois de a sonda passar ([Acrescentar um Grupo](acrescentar-um-grupo.md#7-ligar-o-envio)). Esta configuração de exemplo o deixa desligado.
 
 ## Antes
 

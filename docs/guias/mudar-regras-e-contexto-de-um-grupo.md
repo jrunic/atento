@@ -12,7 +12,13 @@ tags: [guia, personalizacao, configuracao, regras]
 
 # Mudar as regras e o contexto de um Grupo
 
-Nível 1 de [Personalizar o Atento](personalizar-o-atento.md): tudo aqui é arquivo de texto, sem código. Vale para um Grupo que já foi instalado e que está em dry-run ou enviando.
+Nível 1 de [Personalizar o Atento](personalizar-o-atento.md): tudo aqui é arquivo de texto, sem código. Vale para um Grupo que já foi instalado.
+
+## Antes de editar: o Grupo envia?
+
+- **Grupo em dry-run** (`enviar = false`): edite à vontade. O que a Persona responderia aparece só na Trilha de Decisões.
+- **Grupo que já envia:** o próximo Tick responde a terceiros com a regra nova, sem ninguém conferir. Desligue o envio antes (`enviar = false`, o único valor que se grava à mão), edite, confira a Trilha como no passo 4 e volte com o comando `ligar`, que roda a sonda e pede a aprovação do dono do Grupo ([Acrescentar um Grupo](acrescentar-um-grupo.md#7-ligar-o-envio)).
+- **`enviar` nunca vira `true` à mão.** Só o `ligar` o liga, depois da sonda. Mudar `modo`, `provider`, `modelo` ou a tabela `[ambiente]` muda o que a sonda mediu: rode a sonda de novo, com o envio desligado até ela passar.
 
 ## O que mora onde
 
@@ -35,10 +41,16 @@ Edite o `<nome>.toml`. Três cuidados:
 
 - **Chave que o Atento não conhece aborta o Grupo**, com o nome da chave no erro. Um erro de digitação aparece no primeiro Tick, não depois.
 - **A tabela `[ambiente]` fica por último no arquivo.** Em TOML, toda chave escrita depois do cabeçalho de uma tabela pertence a ela. Uma chave de Grupo (por exemplo `max_respostas_hora`) escrita abaixo de `[ambiente]` vira variável de ambiente do modelo, sem erro e sem efeito. Se uma mudança "não pega", confira primeiro a posição da chave.
-- **`nome_regex` reconhece o nome da Persona com e sem acento.** Quem escreve no celular costuma omitir o acento. Para uma Persona chamada "Ágata", a expressão é `(?i)\b[áa]gata\b`. Teste as duas grafias antes de confiar:
+- **`nome_regex` reconhece o nome da Persona com e sem acento, e vai entre aspas simples.** Quem escreve no celular costuma omitir o acento. Para uma Persona chamada "Ágata":
+
+```toml
+nome_regex = '(?i)\b[áa]gata\b'
+```
+
+Entre aspas duplas, `\b` vira outro caractere: o arquivo continua válido, a expressão nunca casa e a Persona fica muda sem erro. Teste a expressão **lida do arquivo**, com as duas grafias:
 
 ```bash
-python3 -c "import re; r = r'(?i)\b[áa]gata\b'; print(bool(re.search(r, 'Ágata, que horas são?')), bool(re.search(r, 'agata, que horas?')))"
+python3 -c "import re, sys, tomllib; r = tomllib.load(open(sys.argv[1], 'rb'))['nome_regex']; print(bool(re.search(r, 'Ágata, que horas são?', re.I)), bool(re.search(r, 'agata, que horas?', re.I)))" ~/.config/atento/<nome-do-grupo>.toml
 ```
 
 Esperado: `True True`.
@@ -57,10 +69,20 @@ Espere o próximo Tick e leia a Trilha de Decisões do Grupo, que fica na pasta 
 tail -n 5 ~/.local/state/atento/<nome-do-grupo>/decisoes.jsonl
 ```
 
-Cada linha é uma decisão: a resposta que a Persona teria dado, ou o silêncio, com o motivo. A Trilha guarda texto de terceiros e é só sua: não a copie para fora do servidor.
+Cada linha é um evento, com o campo `evento`:
+
+| `evento` | O que diz |
+|---|---|
+| `resposta` | a Resposta que a Persona daria, com o Gatilho que a provocou |
+| `silencio` | o modelo calou, com o motivo |
+| `descartada` | a Candidata foi cortada antes do modelo, com o motivo (`velha`, limite do Grupo, limite total, entre outros) |
+| `mencao_desconhecida` | uma menção `@número` que não está em `persona_tokens` |
+| `envio` | o estado de um Envio (só em Grupo que envia) |
+
+A Trilha guarda texto de terceiros e é só sua: não a copie para fora do servidor.
 
 ## 5. Medir antes de ligar a mudança
 
 Para mudar Gatilhos ou tempos, não espere o dia seguinte: repita um dia que já aconteceu com o Perfil novo e compare com o antigo, como diz [Repetir um dia](repetir-um-dia.md#medir-um-perfil-novo). A repetição **não** reproduz o texto de uma mensagem como era na hora, nem corta pelo Limite do Grupo, nem repete uma consulta que falhou: a lista completa está em [O que a repetição não reproduz](repetir-um-dia.md#o-que-a-repetição-não-reproduz). Use-a para decidir entre dois Perfis, não como previsão exata.
 
-**Como saber que deu certo:** depois de mudar a regra, o próximo Tick que tratar uma Candidata grava na Trilha de Decisões uma Resposta proposta que já reflete a regra nova. Se a Trilha não trouxer linha nova, confira, nesta ordem, se a Persona foi chamada pelo nome (o Gatilho `nome` e o acento), se a mensagem passou da idade máxima e se o Grupo está parado.
+**Como saber que deu certo:** depois de mudar a regra, o próximo Tick que tratar uma Candidata grava na Trilha um evento `resposta` ou `silencio` que já reflete a regra nova. Se a Trilha não trouxer linha nova, procure, nesta ordem: um evento `descartada` com o motivo (mensagem velha demais, limite); um `mencao_desconhecida` (o número da menção não está em `persona_tokens`); nenhuma linha, e então a Persona não foi chamada pelo nome (o Gatilho `nome` e o acento), a mensagem ainda está no Debounce ou o Grupo está parado.

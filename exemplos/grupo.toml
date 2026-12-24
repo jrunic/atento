@@ -24,7 +24,8 @@ provider = "provider-exemplo"
 modelo = "modelo-exemplo"
 modo = "default"
 
-# Envio: desligado por padrão. É a única chave que liga o envio. Ligue só depois de conferir a Trilha em dry-run.
+# Envio: desligado por padrão. É a única chave que liga o envio, e quem a liga é o comando `ligar` do exemplo, depois da sonda.
+# Ligue só depois de conferir a Trilha em dry-run.
 # enviar = false
 # configuracao_envio = "apelido-da-configuracao-do-malote"   # obrigatória com enviar = true
 # max_respostas_hora = 6
