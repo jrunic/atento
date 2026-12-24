@@ -76,13 +76,17 @@ Cada linha é um evento, com o campo `evento`:
 | `resposta` | a Resposta que a Persona daria, com o Gatilho que a provocou |
 | `silencio` | o modelo calou, com o motivo |
 | `descartada` | a Candidata foi cortada antes do modelo, com o motivo (`velha`, limite do Grupo, limite total, entre outros) |
+| `omitida` | a Resposta decidida não coube (por exemplo, no limite), com o motivo |
+| `recusada` | a validação recusou a Resposta do modelo, com o motivo (por exemplo, "ref fora das candidatas"): nada foi enviado |
 | `mencao_desconhecida` | uma menção `@número` que não está em `persona_tokens` |
 | `envio` | o estado de um Envio (só em Grupo que envia) |
 
-A Trilha guarda texto de terceiros e é só sua: não a copie para fora do servidor.
+Outros eventos (`expirada`, `cursor_reiniciado`, `edicao_ignorada`) são o funcionamento do Tick; o motivo está no campo `motivo`. A Trilha guarda texto de terceiros e é só sua: não a copie para fora do servidor.
 
 ## 5. Medir antes de ligar a mudança
 
 Para mudar Gatilhos ou tempos, não espere o dia seguinte: repita um dia que já aconteceu com o Perfil novo e compare com o antigo, como diz [Repetir um dia](repetir-um-dia.md#medir-um-perfil-novo). A repetição **não** reproduz o texto de uma mensagem como era na hora, nem corta pelo Limite do Grupo, nem repete uma consulta que falhou: a lista completa está em [O que a repetição não reproduz](repetir-um-dia.md#o-que-a-repetição-não-reproduz). Use-a para decidir entre dois Perfis, não como previsão exata.
+
+Se a Resposta ignora a regra, confira que o texto está no arquivo que a chave `regras` aponta e reescreva a regra mais curta e direta.
 
 **Como saber que deu certo:** depois de mudar a regra, o próximo Tick que tratar uma Candidata grava na Trilha um evento `resposta` ou `silencio` que já reflete a regra nova. Se a Trilha não trouxer linha nova, procure, nesta ordem: um evento `descartada` com o motivo (mensagem velha demais, limite); um `mencao_desconhecida` (o número da menção não está em `persona_tokens`); nenhuma linha, e então a Persona não foi chamada pelo nome (o Gatilho `nome` e o acento), a mensagem ainda está no Debounce ou o Grupo está parado.

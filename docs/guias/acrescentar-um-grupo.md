@@ -26,7 +26,7 @@ Se o seu arquivo dá à chave outro nome, mapeie como o wrapper faz. Não digite
 
 ## Antes de começar, com o dono do Grupo
 
-O **dono do Grupo** é a pessoa que responde pelo grupo de WhatsApp e pelo que a Persona diz nele. Confirme com ela, grupo a grupo:
+O **dono do Grupo** é a pessoa que responde pelo grupo de WhatsApp e pelo que a Persona diz nele. Confirme com ela, grupo a grupo (se você é um agente, peça estas confirmações à pessoa que lhe entregou a tarefa e não siga sem elas):
 
 1. Qual é o grupo e quem está nele.
 2. Que ela aceita a Persona respondendo sozinha ali, sabendo que ninguém revisa antes. Peça isso por escrito e guarde.
@@ -80,7 +80,7 @@ O número que o WhatsApp escreve numa menção pode ser o telefone ou um identif
 grep mencao_desconhecida ~/.local/state/atento/grupo-exemplo/decisoes.jsonl | tail -n 3
 ```
 
-O campo `numeros` traz o que o WhatsApp escreveu. Ponha esse valor, entre aspas, na lista `persona_tokens` do `grupo-exemplo.toml` (`persona_tokens = ["5500000000000"]`). Com o valor errado a Persona fica muda ao ser marcada, sem aviso além dessa linha da Trilha.
+O campo `numeros` traz o que o WhatsApp escreveu. Acrescente esse valor, entre aspas, à lista `persona_tokens` do `grupo-exemplo.toml` (`persona_tokens = ["5500000000000", "<valor-novo>"]`): a lista aceita vários números, e os que já funcionam ficam. Com o valor errado a Persona fica muda ao ser marcada, sem aviso além dessa linha da Trilha.
 
 ## 6. Testar sem enviar
 
