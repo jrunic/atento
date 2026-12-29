@@ -8,7 +8,7 @@ from .erros import ErroAtento
 
 PADROES = {
     "continuacao_min": 5, "debounce_s": 45, "max_idade_min": 20, "janela_min": 60, "max_msgs": 40,
-    "max_candidatas_por_lote": 3, "max_chars": 700, "fala_propria_por_direcao": True,
+    "max_candidatas_por_lote": 3, "max_consultas_por_mensagem": 3, "max_chars": 700, "fala_propria_por_direcao": True,
     "espera_do_modelo_s": 40, "prazo_total_s": 100, "modo": "default", "retencao_trilha_dias": 30,
     "ambiente": {}, "enviar": False, "pesquisa_web": False,
     "espera_transcricao_s": 0, "marcar_encaminhamento": False, "max_respostas_hora": 6,
@@ -51,6 +51,7 @@ def _validar(bruto):
     _validar_nome(cfg)
     _validar_envio(cfg)
     _validar_pesquisa(cfg)
+    _validar_teto_de_consultas(cfg)
     _validar_perfil(cfg)
     return cfg
 
@@ -100,6 +101,12 @@ def _validar_pesquisa(cfg):
     espera = cfg["espera_transcricao_s"]
     if isinstance(espera, bool) or not isinstance(espera, int) or espera < 0:
         raise ErroAtento("`espera_transcricao_s` deve ser um inteiro, zero ou maior")
+
+
+def _validar_teto_de_consultas(cfg):
+    teto = cfg["max_consultas_por_mensagem"]
+    if isinstance(teto, bool) or not isinstance(teto, int) or not 1 <= teto <= 20:
+        raise ErroAtento("`max_consultas_por_mensagem` deve ser um inteiro de 1 a 20")
 
 
 def _validar_envio(cfg):

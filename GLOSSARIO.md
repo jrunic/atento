@@ -105,7 +105,7 @@ O que impede dois Ticks de rodarem ao mesmo tempo e põe um teto no tempo de um 
 *Evitar*: lock, mutex, "a trava" sem qualificar.
 
 **Trava do modelo**:
-O que nega ao modelo as ferramentas que não são a pesquisa na web, na sessão do Workspace do Grupo. É do cliente do agente (permissões e hook da pasta do Grupo), não do Atento, e vale só para o cliente em que foi medida.
+O que nega ao modelo tudo o que não é pesquisar na web e abrir página pública, na sessão do Workspace do Grupo. É do cliente do agente (permissões e hook da pasta do Grupo), não do Atento, e vale só para o cliente em que foi medida.
 *Evitar*: sandbox, isolamento (isolamento é o conjunto do que o Atento não garante), "a trava" sem qualificar.
 
 **Dry-run**:

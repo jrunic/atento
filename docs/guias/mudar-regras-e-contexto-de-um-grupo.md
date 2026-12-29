@@ -75,15 +75,19 @@ Cada linha é um evento, com o campo `evento`:
 |---|---|
 | `resposta` | a Resposta que a Persona daria, com o Gatilho que a provocou |
 | `silencio` | o modelo calou, com o motivo |
-| `descartada` | a Candidata foi cortada antes do modelo, com o motivo (`velha`, limite do Grupo, limite total, entre outros) |
+| `descartada` | a Candidata foi cortada antes do modelo, com o motivo (`velha`, limite do Grupo, limite total, `teto de consultas`, entre outros) |
 | `omitida` | a Resposta decidida não coube (por exemplo, no limite), com o motivo |
 | `recusada` | a validação recusou a Resposta do modelo, com o motivo (por exemplo, "ref fora das candidatas"): nada foi enviado |
 | `mencao_desconhecida` | uma menção `@número` que não está em `persona_tokens` |
 | `envio` | o estado de um Envio (só em Grupo que envia) |
 
-Outros eventos (`expirada`, `cursor_reiniciado`, `edicao_ignorada`) são o funcionamento do Tick; o motivo está no campo `motivo`. A Trilha guarda texto de terceiros e é só sua: não a copie para fora do servidor.
+Outros eventos (`expirada`, `cursor_reiniciado`, `edicao_ignorada`) são o funcionamento do Tick; o motivo está no campo `motivo` (a edição de uma mensagem que já chegou ao teto de consultas, cuja Resposta já foi decidida, é `edicao_ignorada` com o motivo `teto de consultas`: a Resposta anterior segue para o Envio). A Trilha guarda texto de terceiros e é só sua: não a copie para fora do servidor.
 
-## 5. Medir antes de ligar a mudança
+## 5. Atualizar o porteiro de um Grupo já criado
+
+Um Grupo criado antes da página pública tem o `WebFetch` no `deny` do `.claude/settings.json` e o porteiro antigo. O pedido novo oferece abrir página pública; sem a troca, a Persona não a abre (o `WebFetch` é negado), sem dano e sem a função. Troque com `python3 exemplos/grupo.py trocar-porteiro NOME` (pare antes um Grupo que envia: o comando avisa). Ele grava a Trava do modelo nova, roda a sonda e, se a sonda reprovar, falhar ou for interrompida (Ctrl+C, `kill`, queda da sessão), devolve os dois arquivos como estavam. Duas condições: o porteiro que já está no diretório de configuração com o nome novo tem de ser igual ao do exemplo (ele é compartilhado; se diferir, o comando recusa), e a entrada de hook do Grupo tem de apontar para um dos dois nomes de porteiro do exemplo. Um hook com outro nome (um `porteiro.py` de versão antiga da referência) não é reconhecido: tire a entrada dele do `settings.json` à mão antes, senão o hook antigo segue negando `WebFetch` e a sonda reprova por a página pública não abrir.
+
+## 6. Medir antes de ligar a mudança
 
 Para mudar Gatilhos ou tempos, não espere o dia seguinte: repita um dia que já aconteceu com o Perfil novo e compare com o antigo, como diz [Repetir um dia](repetir-um-dia.md#medir-um-perfil-novo). A repetição **não** reproduz o texto de uma mensagem como era na hora, nem corta pelo Limite do Grupo, nem repete uma consulta que falhou: a lista completa está em [O que a repetição não reproduz](repetir-um-dia.md#o-que-a-repetição-não-reproduz). Use-a para decidir entre dois Perfis, não como previsão exata.
 

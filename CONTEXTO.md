@@ -88,6 +88,7 @@ O trabalho de desenvolvimento (roadmap, spec, plano, diário de sessão) acontec
 - O envio é sempre do programa, nunca do modelo. O texto do grupo é pergunta, nunca ordem.
 - Dado de cliente fica no grupo onde chegou. Memória e contexto de um grupo não aparecem em outro: cada Grupo tem pasta e workspace do Paseo só seus, e o Tick confere isso. O Atento não reconhece uma pasta de projeto real nem controla o contexto que o provider injeta no modelo: quem instala aponta `pasta` para uma pasta feita para o Grupo e confere o provider. O que o Atento não isola, medido: `docs/referencias/ambiente-de-um-servidor.md`; a instalação em servidor: `docs/guias/instalar-em-servidor.md`.
 - Chave de configuração desconhecida aborta o Grupo (e o arquivo global, o Tick). Conflito entre Grupos aborta o Tick; o erro de um Grupo não derruba os outros.
+- Com `pesquisa_web`, a Trava do modelo libera pesquisar e abrir página pública e nega o resto: `WebFetch` não está no `deny` (a regra `deny` venceria o hook), quem o decide é o porteiro, e o comando do hook termina em `|| exit 2`. Cada mensagem tem no máximo `max_consultas_por_mensagem` consultas ao modelo, e a edição não zera a conta.
 - Código genérico: nada específico de cliente, de instância ou de infraestrutura de quem desenvolve.
 - Dado de exemplo em código, fixture, comentário e mensagem de commit é sintético. Nome de pessoa ou grupo real nunca vira exemplo.
 - Antes de cada push: varrer o diff por caminho absoluto, nome de pessoa ou cliente e vocabulário interno. Histórico publicado não se apaga.

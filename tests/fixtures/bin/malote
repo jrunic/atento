@@ -18,7 +18,10 @@ case "$1" in
     case "$*" in *"--antes "*) erro=$(cenario MENSAGENS_ERRO_ANTES); if [ -n "$erro" ]; then echo "$erro" >&2; exit 1; fi ;; esac
     case "$*" in *"--ate "*) exec python3 "$(dirname "$0")/malote_dia.py" "$(cenario MENSAGENS)" "$@" ;; esac
     cat "$(cenario MENSAGENS)" ;;
-  participantes) echo '{"presenca": {"presentes": [{"nome": "Ana Silva", "identificadorId": "a1"}]}}' ;;
+  participantes)
+    [ -n "$STUB_PARTICIPANTES_RC" ] && { echo "falha simulada" >&2; exit "$STUB_PARTICIPANTES_RC"; }
+    if [ -n "$STUB_PARTICIPANTES_JSON" ]; then echo "$STUB_PARTICIPANTES_JSON"
+    else echo '{"presenca": {"presentes": [{"nome": "Ana Silva", "identificadorId": "a1"}]}}'; fi ;;
   chegadas)
     case "$2" in
       --ponto-de-partida) echo '{"chegadas": [], "proximo": "m0", "ultima": true}' ;;

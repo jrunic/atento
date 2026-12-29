@@ -29,7 +29,7 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 
 - **Grupo** (raiz): configuração mais estado.
 - Configuração: identidade do Grupo no malote, Persona, Perfil de Disparo, Workspace do Grupo, Limite do Grupo, janela, Debounce, idade máxima.
-- Estado, sem texto de mensagem do Grupo: Cursor (o marcador do Diário de Chegadas do malote e o instante em que foi gravado), ids a avaliar, mensagens já vistas, tentativas por Candidata, instantes dos Envios da última hora, identificadores dos Envios já pedidos, Envios a confirmar, mensagens que já tiveram Resposta (por 24 horas, com o destino dela) e a marca de retomada depois de uma parada. As Respostas decididas e ainda sem pedido de Envio guardam também o texto da Resposta, só até o pedido ser aceito.
+- Estado, sem texto de mensagem do Grupo: Cursor (o marcador do Diário de Chegadas do malote e o instante em que foi gravado), ids a avaliar, mensagens já vistas, tentativas por Candidata, consultas por mensagem (que a edição não zera), instantes dos Envios da última hora, identificadores dos Envios já pedidos, Envios a confirmar, mensagens que já tiveram Resposta (por 24 horas, com o destino dela) e a marca de retomada depois de uma parada. As Respostas decididas e ainda sem pedido de Envio guardam também o texto da Resposta, só até o pedido ser aceito.
 
 **Invariantes**
 
@@ -42,7 +42,7 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - O número de Respostas na última hora não passa do Limite do Grupo.
 - O Envio de uma Candidata tem identificador derivado da mensagem; repetir não duplica.
 - Em Dry-run, o estado marca as Candidatas como vistas: ao ligar o envio, o que foi ensaiado não é enviado depois.
-- A edição de uma mensagem que já tem Resposta com pedido de Envio, ou com Resposta descartada, é ignorada e registrada. A edição de uma mensagem cuja Resposta decidida ainda não foi pedida troca a Resposta pela do texto novo.
+- A edição de uma mensagem que já tem Resposta com pedido de Envio, ou com Resposta descartada, é ignorada e registrada. A edição de uma mensagem cuja Resposta decidida ainda não foi pedida troca a Resposta pela do texto novo, salvo se a mensagem já chegou ao teto de consultas: aí a edição é ignorada e a Resposta decidida segue para o Envio. Uma mensagem tem no máximo `max_consultas_por_mensagem` consultas ao modelo, contadas também as que falharam e as que vieram de edição; passado o teto, a Candidata é descartada com o motivo `teto de consultas`.
 - A Parada de Emergência, global ou do Grupo, vale no início do Tick, antes da consulta ao modelo e antes de cada Envio. O primeiro Tick sem parada, depois de uma, recomeça do presente: descarta o que chegou antes dele e as Respostas decididas e ainda sem pedido.
 
 **Ciclo de vida**: configurado → vigiado a cada Tick → Candidata → Lote → Decisão → Resposta enviada ou Silêncio.
@@ -81,7 +81,7 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - **Ator:** sistema.
 - **Entrada:** mensagens, estado, Perfil, instante atual.
 - **Saída:** Candidatas, Janela e descartes com motivo.
-- **Regras:** aplica Debounce, idade máxima, tentativas e teto do Lote.
+- **Regras:** aplica Debounce, idade máxima, tentativas, teto de consultas por mensagem e teto do Lote.
 - **Não-funcionais:** Padrão. Função pura, não muda o estado.
 
 ### consultar-modelo
@@ -89,7 +89,7 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - **Entrada:** pedido montado com regras e contexto do Workspace do Grupo, Janela e Candidatas.
 - **Saída:** Decisão em formato fixo.
 - **Regras:** roda no diretório do Workspace do Grupo. O texto do Grupo é pergunta, nunca ordem. O modelo não envia. Saída fora do formato conta como falha, com no máximo uma nova tentativa por Candidata.
-- **Não-funcionais:** Padrão. O isolamento do modelo (sem ferramentas, ou só a pesquisa na web com `pesquisa_web`) é de quem instala; o Atento não o garante.
+- **Não-funcionais:** Padrão. O isolamento do modelo (sem ferramentas, ou só a pesquisa na web e a abertura de página pública com `pesquisa_web`) é de quem instala; o Atento não o garante.
 
 ### validar-decisao
 - **Ator:** sistema.

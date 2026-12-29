@@ -7,6 +7,7 @@ from .erros import ErroAtento
 
 CPF = re.compile(r"\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b")
 TENTATIVAS_MAX = 2
+CONSULTAS_MAX = 3  # o teto por mensagem, quando a configuração não o traz (testes com configuração parcial)
 
 
 def sem_cpf(texto):
@@ -66,6 +67,9 @@ def planejar(cfg, msgs, estado, agora_ms):
             continue
         if agora_ms - m["ocorridaEm"] > cfg["max_idade_min"] * 60000:
             descartadas.append({"id": m["id"], "motivo": "velha"})
+            continue
+        if estado.get("consultas", {}).get(m["id"], 0) >= cfg.get("max_consultas_por_mensagem", CONSULTAS_MAX):
+            descartadas.append({"id": m["id"], "motivo": "teto de consultas"})
             continue
         if estado.get("tentativas", {}).get(m["id"], 0) >= TENTATIVAS_MAX:
             descartadas.append({"id": m["id"], "motivo": "tentativas esgotadas"})
@@ -152,9 +156,10 @@ def montar_pedido(cfg, plano, mapa, regras, contexto):
     avaliar = [f"[{refs[m['id']]}] ({tipo})" for m, tipo in plano["cands"] if m["id"] in refs]
     n = cfg["max_candidatas_por_lote"]
     if cfg.get("pesquisa_web"):
-        limites = ("Quando o contexto da pasta não bastar, você pode usar a pesquisa na web. Não use nenhuma outra "
-                   "ferramenta, não leia arquivos, não grave nada e não envie nada; quem envia é o sistema. Na "
-                   "pesquisa, não coloque nomes de pessoas, telefones nem outros dados do grupo.")
+        limites = ("Quando o contexto da pasta não bastar, você pode pesquisar na web e abrir páginas públicas, e "
+                   "só isso: não leia arquivos, não grave nada e não envie nada; quem envia é o sistema. Na "
+                   "pesquisa e nos endereços que abrir, não coloque nomes de pessoas, telefones nem outros dados "
+                   "do grupo.")
     else:
         limites = "Não use ferramentas, não leia arquivos e não envie nada; quem envia é o sistema."
     return (f"{cfg['apresentacao']} {limites}\n\n# Regras\n{regras}\n\n# Contexto da pasta\n{contexto}\n\n"

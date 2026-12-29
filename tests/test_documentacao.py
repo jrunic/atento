@@ -283,3 +283,55 @@ class GuiasDeCustomizacao(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PorteiroDocumentado(unittest.TestCase):
+    """A v0.1.2 formalizada: nenhum texto do produto diz o que o porteiro antigo fazia."""
+
+    def test_nenhum_texto_diz_so_a_pesquisa_nem_a_frase_antiga_nem_o_nome_antigo(self):
+        antigo = "porteiro-" + "so-pesquisa"
+        for caminho, texto in documentos():
+            self.assertFalse("Não use nenhuma outra ferramenta" in texto, caminho)
+            if caminho != "exemplos/grupo.py":  # o exemplo reconhece o nome antigo para o `trocar-porteiro`
+                self.assertFalse(antigo in texto, caminho)
+            self.assertFalse("só a pesquisa na web funciona" in texto, caminho)
+
+    def test_a_referencia_nomeia_o_que_o_porteiro_nao_cobre(self):
+        ref = dict(documentos())["docs/referencias/configuracao-de-um-grupo.md"]
+        for trecho in ("redirecionamento", "DNS", "|| exit 2", "não medidos"):
+            self.assertIn(trecho, ref)
+
+    def test_o_json_da_referencia_e_o_que_o_exemplo_grava(self):
+        import importlib.util
+        import json as _json
+        spec = importlib.util.spec_from_file_location("grupo_exemplo", os.path.join(RAIZ, "exemplos", "grupo.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        ref = dict(documentos())["docs/referencias/configuracao-de-um-grupo.md"]
+        blocos = [b for b in re.findall(r"```json\n(.*?)```", ref, flags=re.S) if '"permissions"' in b]
+        self.assertEqual(len(blocos), 1)
+        trava = _json.loads(blocos[0])
+        self.assertEqual(trava["permissions"]["deny"], mod.NEGADAS)
+        self.assertNotIn("WebFetch", trava["permissions"]["deny"])
+        comando = trava["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        self.assertTrue(comando.endswith(" || exit 2"))
+        self.assertIn(mod.HOOK, comando)
+
+    def test_o_glossario_define_a_trava_do_modelo_com_a_pagina_publica(self):
+        gl = dict(documentos())["GLOSSARIO.md"]
+        definicao = gl[gl.index("**Trava do modelo**"):][:700]
+        self.assertIn("abrir página pública", definicao)
+
+    def test_todo_subcomando_do_exemplo_esta_na_referencia(self):
+        exemplo = dict(documentos())["exemplos/grupo.py"]
+        ref = dict(documentos())["docs/referencias/exemplo-grupo.md"]
+        nomes = set(re.findall(r's\.add_parser\("([a-z-]+)"\)', exemplo))
+        nomes |= set(re.findall(r'\("([a-z-]+)", [a-z_]+\)', exemplo[exemplo.index("def main"):]))
+        self.assertTrue({"listar", "criar", "sondar", "ligar", "parar", "religar", "trocar-porteiro"} <= nomes, nomes)
+        for nome in nomes:
+            self.assertIn(f"`{nome}", ref, nome)
+
+    def test_o_guia_diz_como_atualizar_o_porteiro_de_um_grupo_criado(self):
+        guia = dict(documentos())["docs/guias/mudar-regras-e-contexto-de-um-grupo.md"]
+        for trecho in ("trocar-porteiro", "devolve os dois arquivos", "outro nome", "teto de consultas"):
+            self.assertIn(trecho, guia)

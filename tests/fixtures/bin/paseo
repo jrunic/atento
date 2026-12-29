@@ -13,6 +13,7 @@ case "$1" in
       [ -n "$STUB_SONDA_SEMJSON" ] && { echo "sem resposta"; exit 0; }
       exec python3 "$(dirname "$0")/paseo_workspace.py" agente sonda
     fi
+    [ -n "$STUB_GANCHO_RUN" ] && sh "$STUB_GANCHO_RUN"  # depois da consulta de cada rodada: o mundo muda no meio
     [ -n "$STUB_PASEO_RC" ] && { echo "falha simulada" >&2; exit "$STUB_PASEO_RC"; }
     grupo=$(echo "$*" | sed -nE 's/.*--label atento(-repeticao)?=([^ ]+).*/\2/p' | tr 'a-z-' 'A-Z_')
     v="STUB_DECISAO_$grupo"

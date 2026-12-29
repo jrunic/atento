@@ -47,6 +47,13 @@ def _bordas(leitor):
                            arquivar=leitor.arquivar, parado=leitor.parado)
 
 
+def _bordas_lidas(leitor):
+    """As bordas da repetição com os nomes e as regras já lidos: cada consulta usa a cópia, sem reler."""
+    nomes, regras = leitor.nomes(), leitor.regras()
+    return BordasRepeticao(consultar=leitor.consultar, nomes=lambda: nomes, regras=lambda: regras,
+                           arquivar=leitor.arquivar, parado=leitor.parado)
+
+
 def executar(a):
     """Devolve (código de saída, linhas da saída). Erro de uso ou de leitura levanta ErroAtento: sem relato parcial."""
     cfg = configuracao.carregar_configuracao(a.arquivo)
@@ -77,20 +84,26 @@ def executar(a):
         raise ErroAtento(f"o Acervo não tem mensagens neste dia ({a.dia})")
     alt_previa = repetir(alt, mensagens, ini, fim, None, passo, com_modelo=False, fuso_horas=fuso) if alt else None
     consultas = base_previa["consultas_previstas"] + (alt_previa["consultas_previstas"] if alt else 0)
+    # a identificação é a dos arquivos no momento da leitura única: o que mudar durante o dia não entra no relato
+    ident_base = _identificacao(a.arquivo, cfg)
+    ident_alt = _identificacao(a.alternativa, alt) if alt else None
     if com_modelo:
         conferir_workspace(cfg, listar_workspaces(Prazo(30)))
         print(f"atento: a repetição faz {consultas} consulta(s) ao modelo", file=sys.stderr)
-        base = repetir(cfg, mensagens, ini, fim, _bordas(leitor), passo, fuso_horas=fuso)
-        relato_alt = repetir(alt, mensagens, ini, fim, _bordas(ReaisRepeticao(alt, estado, Prazo(PRAZO_DA_LEITURA_S),
-                                                                              agora)), passo, fuso_horas=fuso) if alt else None
+        # nomes e regras se leem uma vez, antes da primeira consulta das duas repetições: falha aqui não deixa
+        # consulta feita, e o que mudar depois (regras apagadas, lista relida) não derruba o dia
+        bordas_base = _bordas_lidas(leitor)
+        bordas_alt = _bordas_lidas(ReaisRepeticao(alt, estado, Prazo(PRAZO_DA_LEITURA_S), agora)) if alt else None
+        base = repetir(cfg, mensagens, ini, fim, bordas_base, passo, fuso_horas=fuso)
+        relato_alt = repetir(alt, mensagens, ini, fim, bordas_alt, passo, fuso_horas=fuso) if alt else None
     else:
         base, relato_alt = base_previa, alt_previa
     completo = {"dia": a.dia, "fuso": fuso, "grupo": cfg["nome"], "limite": cfg["max_respostas_hora"],
-                "configuracao": _identificacao(a.arquivo, cfg), "base": base, "alternativa": relato_alt,
+                "configuracao": ident_base, "base": base, "alternativa": relato_alt,
                 "divergencias": diferencas(base, relato_alt) if alt else None,
                 "divergencias_do_tick": list(DIVERGENCIAS_DO_TICK)}
     if alt:
-        completo["configuracao_alternativa"] = _identificacao(a.alternativa, alt)
+        completo["configuracao_alternativa"] = ident_alt
     falhou = base["falhas"] or base["parada"] or (relato_alt and (relato_alt["falhas"] or relato_alt["parada"]))
     saida = [json.dumps(completo, ensure_ascii=False, indent=1)] if a.json else relato_repeticao.texto(completo)
     return (1 if falhou else 0), saida

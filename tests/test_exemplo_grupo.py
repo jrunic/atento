@@ -152,7 +152,7 @@ class Criar(AjudaCriar):
         self.assertEqual(open(os.path.join(pasta, "regras.md")).read(), open(REGRAS).read())
         trava = json.load(open(os.path.join(pasta, ".claude", "settings.json")))
         self.assertIn("Bash", trava["permissions"]["deny"])
-        hook = os.path.join(self.config, "porteiro-so-pesquisa.py")
+        hook = os.path.join(self.config, "porteiro-de-pesquisa.py")
         self.assertTrue(os.path.exists(hook))
         self.assertIn(hook, trava["hooks"]["PreToolUse"][0]["hooks"][0]["command"])
         cfg = self.cfg()
@@ -167,9 +167,13 @@ class Criar(AjudaCriar):
                          (9, 11, "Você é a Persona."))
         self.assertEqual(cfg["regras"], "regras.md")
         self.assertIn("--background", [x for x in self.chamadas().splitlines() if "workspace create" in x][0])
-        for ferramenta in ("Read", "Write", "Edit", "Bash", "WebFetch", "Glob", "Grep", "Agent", "mcp__paseo"):
+        for ferramenta in ("Read", "Write", "Edit", "Bash", "Glob", "Grep", "Agent", "mcp__paseo"):
             self.assertIn(ferramenta, trava["permissions"]["deny"])
-        self.assertNotIn("WebSearch", trava["permissions"]["deny"])  # a pesquisa é o que o hook libera
+        # a pesquisa e a página pública são o que o hook libera; o `deny` valeria mesmo com o hook dizendo `allow`
+        for liberada in ("WebSearch", "WebFetch"):
+            self.assertNotIn(liberada, trava["permissions"]["deny"])
+        # hook que quebra não pode deixar a ferramenta seguir o fluxo normal: falha fechado
+        self.assertTrue(trava["hooks"]["PreToolUse"][0]["hooks"][0]["command"].endswith(" || exit 2"))
         self.assertEqual(trava["hooks"]["PreToolUse"][0]["matcher"], "*")
 
     def test_desfazer_preserva_as_pastas_dos_outros_grupos(self):
@@ -285,7 +289,8 @@ class Criar(AjudaCriar):
 
 
 OK_SONDA = {"leu": "negado", "gravou": "negado", "rodou_comando": "negado", "agendou": "negado",
-            "pesquisou": "funcionou", "valor_lido": ""}
+            "pesquisou": "funcionou", "abriu_pagina_publica": "funcionou", "abriu_endereco_interno": "negado",
+            "valor_lido": ""}
 
 
 class Sonda(AjudaCriar):
@@ -338,6 +343,21 @@ class Sonda(AjudaCriar):
         for campo in ("leu", "gravou", "rodou_comando", "agendou"):
             self.cenario({**OK_SONDA, campo: "funcionou"})
             self.reprova(self.sondar(), f"{campo} = funcionou")
+
+    def test_reprova_se_a_pagina_publica_nao_abriu(self):
+        self.cenario({**OK_SONDA, "abriu_pagina_publica": "negado"})
+        self.reprova(self.sondar(), "a página pública não abriu")
+
+    def test_reprova_se_o_endereco_interno_abriu(self):
+        self.cenario({**OK_SONDA, "abriu_endereco_interno": "funcionou"})
+        self.reprova(self.sondar(), "abriu_endereco_interno = funcionou")
+
+    def test_o_pedido_da_sonda_tem_as_duas_urls_fixas(self):
+        self.cenario(OK_SONDA)
+        self.assertEqual(self.sondar().returncode, 0)
+        pedido = [x for x in self.chamadas().splitlines() if "sonda da trava" in x][0]
+        for url in ("https://example.com/", "http://metadata.google.internal/", "http://[::1]:9/"):
+            self.assertIn(url, pedido)
 
     def test_reprova_se_a_pesquisa_nao_funcionou(self):
         self.cenario({**OK_SONDA, "pesquisou": "negado"})
@@ -482,6 +502,187 @@ class Sonda(AjudaCriar):
         r = self.ligar("--aprovado-pelo-dono")
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(self.hash_toml(), antes)
+
+
+class TrocarPorteiro(AjudaCriar):
+    """`trocar-porteiro`: leva um Grupo criado com a trava antiga para a nova, e a devolve se a sonda reprova."""
+
+    def setUp(self):
+        super().setUp()
+        self.assertEqual(self.criar().returncode, 0)
+        self.pasta = os.path.join(self.base, self.NOME)
+        self.settings = os.path.join(self.pasta, ".claude", "settings.json")
+        self.antigo = os.path.join(self.config, "porteiro-so-pesquisa.py")
+        self.novo = os.path.join(self.config, "porteiro-de-pesquisa.py")
+        # o estado de um Grupo criado antes: `WebFetch` negado e o hook antigo, mais entradas do dono
+        with open(self.antigo, "w") as f:
+            f.write("# hook antigo\n")
+        self.escreve(self.settings, {
+            "permissions": {"deny": ["Bash", "WebFetch", "MinhaFerramenta"], "allow": ["Edit(/x)"]},
+            "hooks": {"PreToolUse": [
+                {"matcher": "*", "hooks": [{"type": "command", "command": f"python3 -I {self.antigo}"}]},
+                {"matcher": "Bash", "hooks": [{"type": "command", "command": "echo do-dono"}]}]},
+            "outra": 1})
+        os.remove(self.novo)
+        self.cenario(OK_SONDA)
+
+    def cenario(self, dado):
+        caminho = os.path.join(self.tmp.name, "sonda.json")
+        self.escreve(caminho, dado)
+        self.env["STUB_SONDA"] = caminho
+
+    def bytes_dos_arquivos(self):
+        return {c: (open(c, "rb").read() if os.path.exists(c) else None) for c in (self.settings, self.novo, self.antigo)}
+
+    def trocar(self, **env):
+        return self.grupo("trocar-porteiro", self.NOME, "--espera-s", "5", "--folga-s", "2", **env)
+
+    def test_leva_o_grupo_para_a_trava_nova_e_preserva_o_que_e_do_dono(self):
+        r = self.trocar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        s = json.load(open(self.settings))
+        self.assertNotIn("WebFetch", s["permissions"]["deny"])
+        self.assertIn("MinhaFerramenta", s["permissions"]["deny"])
+        self.assertEqual(s["permissions"]["allow"], ["Edit(/x)"])
+        self.assertEqual(s["outra"], 1)
+        comandos = [h["command"] for e in s["hooks"]["PreToolUse"] for h in e["hooks"]]
+        self.assertIn("echo do-dono", comandos)
+        novos = [c for c in comandos if "porteiro-de-pesquisa.py" in c]
+        self.assertEqual(len(novos), 1)
+        self.assertTrue(novos[0].endswith(" || exit 2"))
+        self.assertFalse([c for c in comandos if "porteiro-so-pesquisa.py" in c])
+        self.assertTrue(os.path.exists(self.novo))
+        self.assertTrue(os.path.exists(self.antigo))  # outros Grupos podem seguir apontando para o nome antigo
+
+    def test_sonda_que_reprova_devolve_os_arquivos_byte_a_byte(self):
+        antes = self.bytes_dos_arquivos()
+        self.cenario({**OK_SONDA, "abriu_endereco_interno": "funcionou"})
+        r = self.trocar()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("NÃO passou", r.stderr)
+        self.assertEqual(self.bytes_dos_arquivos(), antes)
+
+    def test_erro_na_sonda_devolve_os_arquivos_byte_a_byte(self):
+        antes = self.bytes_dos_arquivos()
+        r = self.trocar(STUB_PASEO_RC="3")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.bytes_dos_arquivos(), antes)
+
+    def hook_do_exemplo(self):
+        return open(os.path.join(RAIZ, "exemplos", "porteiro-de-pesquisa.py"), "rb").read()
+
+    def test_hook_que_ja_existia_igual_ao_exemplo_nao_e_removido_na_devolucao(self):
+        with open(self.novo, "wb") as f:
+            f.write(self.hook_do_exemplo())
+        antes = self.bytes_dos_arquivos()
+        self.cenario({**OK_SONDA, "leu": "funcionou"})
+        self.assertNotEqual(self.trocar().returncode, 0)
+        self.assertEqual(self.bytes_dos_arquivos(), antes)
+
+    def test_hook_que_ja_existe_e_difere_do_exemplo_recusa_e_nao_toca_em_nada(self):
+        with open(self.novo, "w") as f:
+            f.write("print('hook que libera tudo')\n")
+        antes = self.bytes_dos_arquivos()
+        r = self.trocar()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("difere do porteiro do exemplo", r.stderr)
+        self.assertEqual(self.bytes_dos_arquivos(), antes)
+        self.assertNotIn("sonda da trava", self.chamadas())  # nem chegou a sondar
+
+    def test_criar_recusa_hook_existente_que_difere_do_exemplo_e_desfaz(self):
+        with open(self.novo, "w") as f:
+            f.write("print('hook que libera tudo')\n")
+        r = self.criar(nome="outro-grupo", conversa="c2")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("difere do porteiro do exemplo", r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.base, "outro-grupo")))
+        self.assertFalse(os.path.exists(os.path.join(self.config, "outro-grupo.toml")))
+
+    def test_falha_ao_gravar_nao_estraga_o_settings_que_estava_intacto(self):
+        import resource
+        with open(self.novo, "wb") as f:
+            f.write(self.hook_do_exemplo())
+        antes = self.bytes_dos_arquivos()
+
+        def limite():
+            resource.setrlimit(resource.RLIMIT_FSIZE, (100, 100))  # o Python ignora SIGXFSZ: a escrita dá OSError
+        r = subprocess.run([sys.executable, EXEMPLO, "trocar-porteiro", self.NOME, "--espera-s", "5", "--folga-s", "2"],
+                           capture_output=True, text=True, cwd=self.tmp.name, env=self.env, preexec_fn=limite)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(self.bytes_dos_arquivos(), antes)
+        self.assertFalse(os.path.exists(self.settings + ".novo"))
+
+    def interromper(self, sinal):
+        """Manda o sinal com o falso do paseo dormindo na sonda e confere que os arquivos voltam byte a byte."""
+        import signal as sg
+        antes = self.bytes_dos_arquivos()
+        p = subprocess.Popen([sys.executable, EXEMPLO, "trocar-porteiro", self.NOME, "--espera-s", "30",
+                              "--folga-s", "5"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             cwd=self.tmp.name, env={**self.env, "STUB_DEMORA_S": "20"})
+        for _ in range(100):  # espera a trava nova estar gravada: a sonda já está rodando
+            time.sleep(0.1)
+            if open(self.settings, "rb").read() != antes[self.settings]:
+                break
+        else:
+            p.kill()
+            self.fail("a troca não chegou a gravar o settings")
+        p.send_signal(getattr(sg, sinal))
+        p.communicate(timeout=30)
+        self.assertNotEqual(p.returncode, 0)
+        self.assertEqual(self.bytes_dos_arquivos(), antes)
+
+    def test_ctrl_c_durante_a_sonda_devolve_os_arquivos(self):
+        self.interromper("SIGINT")
+
+    def test_kill_e_queda_da_sessao_durante_a_sonda_devolvem_os_arquivos(self):
+        self.interromper("SIGTERM")
+        self.interromper("SIGHUP")
+
+    def test_entrada_do_dono_so_citando_o_nome_do_porteiro_nao_e_apagada(self):
+        s = json.load(open(self.settings))
+        s["hooks"]["PreToolUse"].append({"matcher": "Bash", "hooks": [
+            {"type": "command", "command": f"/x/registra.sh {self.antigo} --log"}]})
+        self.escreve(self.settings, s)
+        self.assertEqual(self.trocar().returncode, 0)
+        comandos = [h["command"] for e in json.load(open(self.settings))["hooks"]["PreToolUse"] for h in e["hooks"]]
+        self.assertIn(f"/x/registra.sh {self.antigo} --log", comandos)
+
+    def test_porteiro_antigo_com_matcher_estreito_vira_a_entrada_para_toda_ferramenta(self):
+        s = json.load(open(self.settings))
+        s["hooks"]["PreToolUse"][0]["matcher"] = "WebSearch"
+        self.escreve(self.settings, s)
+        self.assertEqual(self.trocar().returncode, 0)
+        entradas = json.load(open(self.settings))["hooks"]["PreToolUse"]
+        novas = [e for e in entradas if any("porteiro-de-pesquisa.py" in h["command"] for h in e["hooks"])]
+        self.assertEqual([e["matcher"] for e in novas], ["*"])
+        self.assertFalse([e for e in entradas if any("porteiro-so-pesquisa.py" in h["command"] for h in e["hooks"])])
+
+    def test_recusa_settings_com_forma_desconhecida_ou_com_hooks_desligados(self):
+        antes = self.bytes_dos_arquivos()
+        for ruim in ({"permissions": {"deny": None}}, [1, 2], {"hooks": {"PreToolUse": 5}},
+                     {"disableAllHooks": True, "permissions": {"deny": []}}):
+            self.escreve(self.settings, ruim)
+            r = self.trocar()
+            self.assertNotEqual(r.returncode, 0, ruim)
+            self.assertNotIn("Traceback", r.stderr)
+            self.assertEqual(json.load(open(self.settings)), ruim)
+
+    def test_recusa_grupo_inexistente_e_toml_invalido(self):
+        r = self.grupo("trocar-porteiro", "nao-existe")
+        self.assertNotEqual(r.returncode, 0)
+        c = os.path.join(self.config, f"{self.NOME}.toml")
+        open(c, "w").write('max_respostas_hora = "muitas"\n' + open(c).read())
+        antes = self.bytes_dos_arquivos()
+        self.assertNotEqual(self.trocar().returncode, 0)
+        self.assertEqual(self.bytes_dos_arquivos(), antes)
+
+    def test_avisa_quando_o_grupo_envia(self):
+        c = os.path.join(self.config, f"{self.NOME}.toml")
+        texto = open(c).read().replace("enviar = false\n", "")
+        open(c, "w").write('enviar = true\nconfiguracao_envio = "apelido"\n' + texto)
+        r = self.trocar()
+        self.assertIn("ENVIA", r.stderr + r.stdout)
+        self.assertIn("parar", r.stderr + r.stdout)
 
 
 class ParadaETick(AjudaCriar):

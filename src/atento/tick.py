@@ -6,7 +6,7 @@ from typing import Callable, Optional
 from .envio import decidir_envio, identificador_de_envio, podar, vagas
 from .erros import ErroAtento, ErroEnvioPermanente, ErroMarcadorExpirado
 from .classificacao import e_propria, mencoes_desconhecidas, tipo_de_provocacao
-from .plano import classificar_decisao, esquema_da_decisao, montar_pedido, planejar, sem_cpf
+from .plano import CONSULTAS_MAX, classificar_decisao, esquema_da_decisao, montar_pedido, planejar, sem_cpf
 
 VISTAS_MAX = 2000
 PENDENTE_MAX_MIN = 10
@@ -100,7 +100,7 @@ def _descartar_na_retomada(estado, bordas, ids, relato):
     relato["retomada"] = len(ids)
 
 
-def _editadas_a_reavaliar(estado, bordas, editados, relato):
+def _editadas_a_reavaliar(cfg, estado, bordas, editados, relato):
     """Das mensagens editadas, as que voltam à avaliação. Edição de mensagem cuja Resposta já tem pedido de Envio
     (ou foi descartada) é ignorada: a segunda Resposta dobraria a primeira, e o malote recusa o mesmo identificador
     com texto diferente. Edição de mensagem cuja Resposta decidida ainda não saiu troca a Resposta pela do texto novo."""
@@ -108,6 +108,11 @@ def _editadas_a_reavaliar(estado, bordas, editados, relato):
     for i in editados:
         r = estado.get("respondidas", {}).get(i)
         if r and r["destino"] == "decidida" and i in estado.get("decididas", {}):
+            if estado.get("consultas", {}).get(i, 0) >= cfg.get("max_consultas_por_mensagem", CONSULTAS_MAX):
+                # a edição além do teto não apaga a Resposta que já saiu da consulta: ela segue para o Envio
+                bordas.registrar({"evento": "edicao_ignorada", "id": i, "motivo": "teto de consultas"})
+                relato["edicoes_ignoradas"] += 1
+                continue
             del estado["decididas"][i]
             del estado["respondidas"][i]
             bordas.registrar({"evento": "resposta_trocada", "id": i})
@@ -265,7 +270,7 @@ def tick(cfg, estado, bordas, agora_ms):
         relato["reiniciou"] = True
         semear = True
         novos, editados, proximo = [], [], bordas.ponto_de_partida()
-    editados = _editadas_a_reavaliar(estado, bordas, editados, relato)
+    editados = _editadas_a_reavaliar(cfg, estado, bordas, editados, relato)
     if editados:  # texto vigente mudou: a mensagem volta a ser avaliada
         fora = set(editados)
         estado["vistas"] = [i for i in estado.get("vistas", []) if i not in fora]
@@ -296,6 +301,7 @@ def tick(cfg, estado, bordas, agora_ms):
             relato["expiradas"] += 1
     estado["a_avaliar"] = [i for i in a_avaliar if i in lidas]
     estado["tentativas"] = {i: v for i, v in estado.get("tentativas", {}).items() if i in lidas}
+    estado["consultas"] = {i: v for i, v in estado.get("consultas", {}).items() if i in lidas}
     plano = planejar(cfg, msgs, estado, agora_ms)
     if cfg["enviar"]:  # os Limites cortam antes da consulta: Candidata sem vaga no Grupo ou no total não vai ao modelo
         cands = plano["cands"]
@@ -329,13 +335,15 @@ def tick(cfg, estado, bordas, agora_ms):
         if bordas.parado():  # a Parada pode ter chegado depois do início do Tick
             return _parar(cfg, estado, bordas, agora_ms, relato, no_inicio=False)
         regras, contexto = bordas.regras()  # antes de gastar tentativa: regras ilegíveis não esgotam a Candidata
-        tentativas = estado.setdefault("tentativas", {})
+        nomes = bordas.nomes()  # idem: falha ao ler os participantes não gasta tentativa nem consulta
+        tentativas, consultas = estado.setdefault("tentativas", {}), estado.setdefault("consultas", {})
         for m, _ in plano["cands"]:
             tentativas[m["id"]] = tentativas.get(m["id"], 0) + 1
+            consultas[m["id"]] = consultas.get(m["id"], 0) + 1
         tipo_de = {m["id"]: t for m, t in plano["cands"]}
         pergunta_de = {m["id"]: sem_cpf(m.get("conteudo"))[:200] for m, _ in plano["cands"]}
         bordas.gravar(estado)
-        pedido = montar_pedido(cfg, plano, bordas.nomes(), regras, contexto)
+        pedido = montar_pedido(cfg, plano, nomes, regras, contexto)
         try:
             decisao = bordas.consultar(pedido, esquema_da_decisao(cfg))
         finally:

@@ -57,11 +57,12 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 | `janela_min` | 60 | Minutos de conversa que acompanham o pedido como contexto. |
 | `max_msgs` | 40 | Mensagens da Janela. |
 | `max_candidatas_por_lote` | 3 | Candidatas por chamada ao modelo. |
+| `max_consultas_por_mensagem` | 3 | De 1 a 20. Consultas ao modelo por mensagem, contadas as que falharam e as que vieram de edição de texto. Passado o teto, a Candidata é descartada (`teto de consultas`) e a edição não reabre a avaliação. Sem teto, uma mensagem editada a cada Tick poderia gerar cerca de 10 consultas dentro da idade máxima. |
 | `max_chars` | 700 | Tamanho máximo de uma Resposta. |
 | `enviar` | `false` | Liga o envio deste Grupo. É o único interruptor: o comando `tick` não tem opção de enviar. Tem de ser `true` ou `false` sem aspas; qualquer outro valor aborta o Tick. |
 | `configuracao_envio` | (nenhuma) | Apelido da Configuração do malote que envia. Obrigatória com `enviar = true`. |
 | `max_respostas_hora` | 6 | Limite do Grupo: Envios por hora. A Candidata sem vaga nem vai ao modelo, e o descarte fica na Trilha. |
-| `pesquisa_web` | `false` | Deixa o modelo pesquisar na web quando o contexto da pasta não basta. Muda o pedido e aceita `web` como base da Resposta. **Não libera nem tranca ferramenta**: isso é do cliente do agente (ver "Só pesquisa"). |
+| `pesquisa_web` | `false` | Deixa o modelo pesquisar na web e abrir página pública quando o contexto da pasta não basta. Muda o pedido e aceita `web` como base da Resposta. **Não libera nem tranca ferramenta**: isso é do cliente do agente (ver "Só pesquisa"). |
 | `espera_transcricao_s` | 0 | Segundos que uma mensagem só de áudio espera pela transcrição do malote antes de ser avaliada sem ela. Zero não espera. A transcrição concluída vale como o texto da mensagem, inclusive para os Gatilhos. Mantenha abaixo de `max_idade_min`. |
 | `marcar_encaminhamento` | `false` | Pede ao modelo que marque a Resposta que manda a pessoa falar com um humano responsável; a Trilha ganha `"encaminhar": true`. O Atento não avisa ninguém: isso é de quem instala. |
 | `modo` | `default` | Modo de permissão repassado ao `paseo run`. |
@@ -71,16 +72,16 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 
 ## Só pesquisa
 
-O pedido é instrução, não tranca. Com o Claude Code, a garantia vem do `.claude/settings.json` da `pasta` do Grupo, com o hook `exemplos/porteiro-so-pesquisa.py` copiado para fora da pasta:
+O pedido é instrução, não tranca. Com o Claude Code, a garantia vem do `.claude/settings.json` da `pasta` do Grupo, com o hook `exemplos/porteiro-de-pesquisa.py` copiado para fora da pasta:
 
 ```json
 {
-  "permissions": {"deny": ["Read", "Write", "Edit", "NotebookEdit", "Bash", "WebFetch", "Glob", "Grep", "Agent", "Task", "Skill", "mcp__paseo"]},
-  "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "python3 -I /caminho/fora/da/pasta/porteiro.py"}]}]}
+  "permissions": {"deny": ["Read", "Write", "Edit", "NotebookEdit", "Bash", "Glob", "Grep", "Agent", "Task", "Skill", "mcp__paseo"]},
+  "hooks": {"PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": "python3 -I /caminho/fora/da/pasta/porteiro-de-pesquisa.py || exit 2"}]}]}
 }
 ```
 
-Quem libera o WebSearch sem pessoa na frente é o hook: `permissions.allow` no projeto não liberou (medido no Claude Code 2.1.340). Se o hook falhar ao rodar, o Claude Code segue o fluxo de permissão normal; as entradas de `deny` continuam valendo. Meça no seu servidor, com um agente descartável, antes de ligar o envio.
+`WebFetch` não está no `deny` de propósito: uma regra `deny` vale mesmo com o hook dizendo `allow`, e quem decide a abertura de página é o porteiro, que libera só `http` e `https` para um nome que resolve apenas para endereço da internet pública e nega o resto. Ele julga o destino, não o conteúdo, e **não cobre** redirecionamento para endereço interno depois da checagem nem DNS que muda entre a checagem e a abertura (não medidos). Quem libera o WebSearch sem pessoa na frente é o hook: `permissions.allow` no projeto não liberou (medido no Claude Code 2.1.340). Se o hook falhar ao rodar, o Claude Code segue o fluxo de permissão normal, e sem `WebFetch` no `deny` isso o deixaria solto: por isso o comando termina em `|| exit 2` (hook que quebra bloqueia) e o porteiro tem prazo interno para a resolução do nome (a que passa do prazo é negada). O `|| exit 2` não cobre um hook que o cliente interrompe por tempo. Meça no seu servidor, com um agente descartável, antes de ligar o envio.
 
 A consulta pode levar mais que os 40 s padrão de `espera_do_modelo_s`: meça e ajuste junto com `prazo_total_s`.
 
