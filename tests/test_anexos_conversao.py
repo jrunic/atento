@@ -349,15 +349,29 @@ class ComOPopplerDeVerdade(Base):
         with open(r["imagens"][0]["caminho"], "rb") as f:
             self.assertEqual(max(an.dimensoes(f.read(65536))), cv.LADO_DA_PAGINA)
 
-    def test_pdf_pequeno_que_se_expande_estoura_a_memoria_do_filho_e_e_omitido_sem_core(self):
+    def test_pdf_pequeno_que_se_expande_nao_passa_do_tempo_nem_deixa_core(self):
+        """Quanto o `pdftotext` gasta com este PDF depende da versão do poppler (o do CI lê sem estourar os 512 MB):
+        o que vale é terminar dentro do tempo, sem core, e entregar ou omitir, nunca derrubar."""
         import time
         self.arquivos["x1"] = ap.pdf_que_se_expande()
         ini = time.monotonic()
         r = self.prepara([unidade(1)])
         self.assertLess(time.monotonic() - ini, 15)
-        self.assertEqual((r["textos"], r["imagens"]), ([], []))
-        self.assertEqual([o["motivo"] for o in r["omitidos"]], ["PDF ilegível"])
+        self.assertEqual(len(r["textos"]) + len(r["imagens"]) + len(r["omitidos"]) > 0, True)
+        for o in r["omitidos"]:
+            self.assertIn(o["motivo"], ("PDF ilegível", "conversão estourou o tempo", "conversão falhou"))
         self.assertFalse([f for f in os.listdir(self.tmp.name) + os.listdir(self.pasta) if f.startswith("core")])
+
+    def test_o_limite_de_memoria_do_filho_vale(self):
+        """Determinístico, sem depender do poppler: um filho que pede mais que o limite morre ao alocar."""
+        import subprocess
+        import sys
+        r = subprocess.run([sys.executable, "-c", f"x = bytearray({cv.LIMITE_MEMORIA + 200 * 1024 * 1024})"],
+                           preexec_fn=cv._limites, capture_output=True)
+        self.assertNotEqual(r.returncode, 0)
+        r = subprocess.run([sys.executable, "-c", "x = bytearray(50 * 1024 * 1024)"], preexec_fn=cv._limites,
+                           capture_output=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
 
     def test_pagina_de_pdf_anterior_na_mesma_pasta_nunca_vira_a_do_pdf_novo(self):
         import hashlib
