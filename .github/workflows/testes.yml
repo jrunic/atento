@@ -14,4 +14,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - name: poppler (os testes de conversão de PDF usam o de verdade)
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: bash scripts/rodar-testes.sh

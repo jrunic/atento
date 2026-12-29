@@ -58,6 +58,17 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 | `max_msgs` | 40 | Mensagens da Janela. |
 | `max_candidatas_por_lote` | 3 | Candidatas por chamada ao modelo. |
 | `max_consultas_por_mensagem` | 3 | De 1 a 20. Consultas ao modelo por mensagem, contadas as que falharam e as que vieram de edição de texto. Passado o teto, a Candidata é descartada (`teto de consultas`) e a edição não reabre a avaliação. Sem teto, uma mensagem editada a cada Tick poderia gerar cerca de 10 consultas dentro da idade máxima. |
+| `anexos` | `[]` | Lista dos tipos de anexo que a Persona vê: `"imagem"`, `"pdf"` (sem repetição). Vazia desliga tudo, e as chaves abaixo só são conferidas entre si com a lista não vazia. `"pdf"` exige `pdfinfo`, `pdftotext` e `pdftoppm` (poppler) no PATH. |
+| `max_anexos` | 3 | De 1 a 5. Anexos entregues por consulta; cada página de PDF em imagem conta um. |
+| `anexo_max_bytes` | 5242880 | De 1024 a 52428800. Tamanho máximo do arquivo; acima, o anexo é omitido (confere antes de baixar). |
+| `anexo_max_pixels` | 25000000 | De 1000000 a 50000000. Pixels máximos de uma imagem; o Paseo recusa a consulta inteira acima de 50 milhões. |
+| `max_paginas` | 3 | De 1 a 5. Páginas lidas de um PDF; as outras são cortadas e o pedido diz "páginas 1 a N de M". |
+| `anexo_max_caracteres` | 8000 | De 100 a 30000. Texto extraído de um PDF, por anexo; o que passa é cortado, com aviso no pedido. |
+| `anexo_max_caracteres_total` | 20000 | De 100 a 30000 (o pedido vai como argumento de linha de comando, que o sistema limita a cerca de 128 KiB). O mesmo, somando os anexos da consulta. |
+| `anexo_conversao_s` | 10 | De 1 a 60. Tempo máximo de cada conversão (`pdfinfo`, `pdftotext`, `pdftoppm`); estourou, o anexo é omitido. Não pode passar de `anexo_orcamento_s`. |
+| `anexo_orcamento_s` | 30 | De 1 a 90, e menor que `prazo_total_s`. Tempo total que a preparação dos anexos pode gastar no Tick; o resto é omitido. |
+| `anexo_espera_s` | 20 | De 0 a 120, e menor que `max_idade_min` em segundos. Quanto a consulta espera por um anexo que o malote ainda não baixou. |
+| `anexos_janela_s` | 300 | De 30 a 3600, e no máximo `janela_min` vezes 60. Quanto antes da Candidata um anexo da mesma pessoa ainda vale. |
 | `max_chars` | 700 | Tamanho máximo de uma Resposta. |
 | `enviar` | `false` | Liga o envio deste Grupo. É o único interruptor: o comando `tick` não tem opção de enviar. Tem de ser `true` ou `false` sem aspas; qualquer outro valor aborta o Tick. |
 | `configuracao_envio` | (nenhuma) | Apelido da Configuração do malote que envia. Obrigatória com `enviar = true`. |

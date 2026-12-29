@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Dublê do pdftotext: registra a chamada; escreve o conteúdo do arquivo STUB_PDF_TEXTO (vazio se não houver) na saída
+# dada como último argumento (`-` é a saída padrão). STUB_PDFTEXT_RC falha; STUB_PDF_DEMORA_S atrasa;
+# STUB_PDF_ERRO_BYTES manda bytes que não são UTF-8 para o erro padrão.
+echo "pdftotext $*" >> "$STUB_LOG"
+[ -n "$STUB_PDF_DEMORA_S" ] && sleep "$STUB_PDF_DEMORA_S"
+[ -n "$STUB_PDF_ERRO_BYTES" ] && printf 'erro \377\376 invalido\n' >&2
+[ -n "$STUB_PDFTEXT_RC" ] && { echo "Syntax Error: falha simulada" >&2; exit "$STUB_PDFTEXT_RC"; }
+saida="${@: -1}"
+if [ -n "$STUB_PDF_TEXTO" ] && [ -f "$STUB_PDF_TEXTO" ]; then conteudo=$(cat "$STUB_PDF_TEXTO"); else conteudo=""; fi
+if [ "$saida" = "-" ]; then printf '%s' "$conteudo"; else printf '%s' "$conteudo" > "$saida"; fi

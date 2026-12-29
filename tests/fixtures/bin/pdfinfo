@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Dublê do pdfinfo: registra a chamada; devolve o número de páginas do cenário (STUB_PDF_PAGINAS, padrão 1).
+echo "pdfinfo $*" >> "$STUB_LOG"
+python3 -c "import resource; print('limites core=%s as=%s fsize=%s' % tuple(resource.getrlimit(r)[0] for r in (resource.RLIMIT_CORE, resource.RLIMIT_AS, resource.RLIMIT_FSIZE)))" >> "$STUB_LOG"
+[ -n "$STUB_PDFINFO_RC" ] && { echo "Syntax Error: falha simulada" >&2; exit "$STUB_PDFINFO_RC"; }
+[ -n "$STUB_PDF_DEMORA_S" ] && sleep "$STUB_PDF_DEMORA_S"
+echo "Title:          ${STUB_PDF_TITULO:-sintetico}"
+echo "Pages:          ${STUB_PDF_PAGINAS:-1}"

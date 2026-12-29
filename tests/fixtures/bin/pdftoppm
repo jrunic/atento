@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Dublê do pdftoppm: registra a chamada; grava <prefixo>-1.png a <prefixo>-N.png (N = páginas pedidas por -l, ou 1)
+# com a dimensão de STUB_PNG_DIM (LxA, padrão 1060x1500). STUB_PNG_1X1 grava o PNG de 1x1 e sai 0, como o
+# pdftoppm sem memória; STUB_PDFPPM_RC falha; STUB_PDF_DEMORA_S atrasa.
+echo "pdftoppm $*" >> "$STUB_LOG"
+[ -n "$STUB_PDF_DEMORA_S" ] && sleep "$STUB_PDF_DEMORA_S"
+[ -n "$STUB_PDF_ERRO_BYTES" ] && printf 'erro \377\376 invalido\n' >&2
+[ -n "$STUB_PDFPPM_RC" ] && { echo "Syntax Error: falha simulada" >&2; exit "$STUB_PDFPPM_RC"; }
+prefixo="${@: -1}"
+ultima=1
+args=("$@")
+for i in "${!args[@]}"; do [ "${args[$i]}" = "-l" ] && ultima="${args[$((i+1))]}"; done
+dim="${STUB_PNG_DIM:-1060x1500}"
+[ -n "$STUB_PNG_1X1" ] && dim="1x1"
+for p in $(seq 1 "$ultima"); do
+  python3 "$(dirname "$0")/png_falso.py" "${dim%x*}" "${dim#*x}" "$prefixo-$p.png"
+done
+[ -n "$STUB_PDFPPM_RC_DEPOIS" ] && { echo "Syntax Error: falha depois de gravar" >&2; exit "$STUB_PDFPPM_RC_DEPOIS"; }
+exit 0

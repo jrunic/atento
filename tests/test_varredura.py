@@ -52,3 +52,122 @@ class Varredura(unittest.TestCase):
             self.assertEqual(varredura.ler_termos(f.name), ["fulano"])
         finally:
             os.remove(f.name)
+
+
+class VarreduraDeBinario(unittest.TestCase):
+    """Arquivo que não é texto não passa pela varredura de termos: o repo público não versiona binário."""
+
+    SCRIPT = os.path.abspath(caminho)
+    PNG = b"\x89PNG\r\n\x1a\n" + bytes(range(32))
+
+    def repo(self, arquivos):
+        import subprocess
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        d = self.tmp.name
+        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@g.us", *a], cwd=d,
+                                        capture_output=True, text=True, check=True)
+        git("init", "-q")
+        for nome, dados in arquivos.items():
+            with open(os.path.join(d, nome), "wb") as f:
+                f.write(dados)
+        git("add", "--", *arquivos)
+        git("commit", "-q", "-m", "x")
+        with open(os.path.join(d, "termos.txt"), "w") as f:
+            f.write("# vazia\n")
+        return d, git
+
+    def varrer(self, d, *extra):
+        import subprocess
+        import sys
+        return subprocess.run([sys.executable, self.SCRIPT, os.path.join(d, "termos.txt"), *extra], cwd=d,
+                              capture_output=True, text=True)
+
+    def test_png_pdf_jpeg_gif_webp_e_nao_utf8_na_arvore_sao_achados(self):
+        casos = {"a.png": self.PNG, "b.pdf": b"%PDF-1.4\n%x\n", "c.jpg": b"\xff\xd8\xff\xe0" + b"x" * 8,
+                 "d.gif": b"GIF89a" + b"x" * 8, "e.webp": b"RIFFabcdWEBPVP8 ",
+                 "f.bin": b"\xff\xfetexto sem byte nulo", "g.dat": b"texto valido\x00com nulo"}
+        for nome, dados in casos.items():
+            d, _ = self.repo({nome: dados})
+            r = self.varrer(d)
+            self.assertEqual(r.returncode, 1, nome)
+            self.assertIn(f"{nome}: binário versionado", r.stdout)
+
+    def test_so_texto_passa(self):
+        d, _ = self.repo({"a.md": "texto com acentuação, é ã\n".encode(), "b.py": b"print(1)\n"})
+        self.assertEqual(self.varrer(d, "--historico").returncode, 0)
+
+    def test_binario_que_ja_saiu_da_arvore_ainda_e_achado_no_historico_e_so_nele(self):
+        d, git = self.repo({"a.png": self.PNG, "b.md": b"oi\n"})
+        git("rm", "-q", "--", "a.png")
+        git("commit", "-q", "-m", "tira")
+        self.assertEqual(self.varrer(d).returncode, 0)
+        r = self.varrer(d, "--historico")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("histórico: a.png: binário versionado", r.stdout)
+
+    def test_a_assinatura_no_meio_do_arquivo_de_texto_nao_conta(self):
+        d, _ = self.repo({"a.md": b"o texto cita %PDF- e PNG no meio\n"})
+        self.assertEqual(self.varrer(d).returncode, 0)
+
+    def test_binario_que_so_entrou_no_commit_de_merge_e_achado_no_historico(self):
+        d, git = self.repo({"a.md": b"base\n"})
+        git("checkout", "-q", "-b", "lado")
+        with open(os.path.join(d, "lado.md"), "wb") as f:
+            f.write(b"lado\n")
+        git("add", "--", "lado.md")
+        git("commit", "-q", "-m", "lado")
+        git("checkout", "-q", "-")
+        with open(os.path.join(d, "principal.md"), "wb") as f:
+            f.write(b"principal\n")
+        git("add", "--", "principal.md")
+        git("commit", "-q", "-m", "principal")
+        git("merge", "-q", "--no-commit", "--no-ff", "lado")
+        with open(os.path.join(d, "so-no-merge.png"), "wb") as f:
+            f.write(self.PNG)
+        git("add", "--", "so-no-merge.png")
+        git("commit", "-q", "-m", "merge")
+        git("rm", "-q", "--", "so-no-merge.png")
+        git("commit", "-q", "-m", "tira")
+        r = self.varrer(d, "--historico")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("so-no-merge.png: binário versionado", r.stdout)
+
+    def test_atalho_trocado_por_binario_e_achado(self):
+        d, git = self.repo({"alvo.md": b"texto\n"})
+        os.symlink("alvo.md", os.path.join(d, "ligacao"))
+        git("add", "--", "ligacao")
+        git("commit", "-q", "-m", "atalho")
+        os.unlink(os.path.join(d, "ligacao"))
+        with open(os.path.join(d, "ligacao"), "wb") as f:
+            f.write(self.PNG)
+        git("add", "--", "ligacao")
+        git("commit", "-q", "-m", "binario no lugar do atalho")
+        git("rm", "-q", "--", "ligacao")
+        git("commit", "-q", "-m", "tira")
+        r = self.varrer(d, "--historico")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("ligacao: binário versionado", r.stdout)
+
+    def test_texto_que_nao_e_utf8_no_historico_e_achado_sem_traceback(self):
+        d, git = self.repo({"a.txt": "café\n".encode("latin-1")})
+        git("rm", "-q", "--", "a.txt")
+        git("commit", "-q", "-m", "tira")
+        r = self.varrer(d, "--historico")
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertIn("a.txt: binário versionado", r.stdout)
+
+    def test_binario_so_de_outro_branch_nao_mesclado_e_achado(self):
+        d, git = self.repo({"a.md": b"base\n"})
+        git("checkout", "-q", "-b", "outro")
+        with open(os.path.join(d, "x.png"), "wb") as f:
+            f.write(self.PNG)
+        git("add", "--", "x.png")
+        git("commit", "-q", "-m", "png no outro branch")
+        git("checkout", "-q", "-")
+        r = self.varrer(d, "--historico")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("x.png: binário versionado", r.stdout)
+

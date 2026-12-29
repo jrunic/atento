@@ -112,6 +112,15 @@ class Leitura:
         except ValueError:
             raise ErroAtento(f"malote {args[0]} devolveu saída que não é JSON")
 
+    def midia(self, anexo_id, caminho, timeout=None):
+        """Baixa os bytes de um anexo para `caminho` (`malote midia`, só no modo rede), em no máximo `timeout`
+        segundos. O código de saída do malote diz o resto (404 sem bytes, 413 grande demais, 502 remoto fora):
+        qualquer falha levanta ErroAtento."""
+        r = self._rodar(["malote", "midia", anexo_id, "--saida", caminho],
+                        TIMEOUT_MALOTE_S if timeout is None else min(timeout, TIMEOUT_MALOTE_S))
+        if r.returncode != 0:
+            raise ErroAtento(f"malote midia saiu {r.returncode}")
+
     def _campo(self, resposta, chave, comando):
         try:
             return resposta[chave]

@@ -2,6 +2,7 @@
 import glob
 import os
 import re
+import shutil
 import tomllib
 
 from .erros import ErroAtento
@@ -13,7 +14,19 @@ PADROES = {
     "ambiente": {}, "enviar": False, "pesquisa_web": False,
     "espera_transcricao_s": 0, "marcar_encaminhamento": False, "max_respostas_hora": 6,
     "gatilhos": ["marcacao", "citacao", "nome", "continuacao"],
+    # anexos (imagem e PDF): desligado por padrão; os tetos valem só com `anexos` não vazio
+    "anexos": [], "max_anexos": 3, "anexo_max_bytes": 5 * 1024 * 1024, "anexo_max_pixels": 25_000_000,
+    "max_paginas": 3, "anexo_max_caracteres": 8000, "anexo_max_caracteres_total": 20000, "anexo_conversao_s": 10,
+    "anexo_orcamento_s": 30, "anexo_espera_s": 20, "anexos_janela_s": 300,
 }
+TIPOS_DE_ANEXO = ("imagem", "pdf")
+FAIXAS_DE_ANEXO = {  # chave: (mínimo, máximo)
+    "max_anexos": (1, 5), "anexo_max_bytes": (1024, 50 * 1024 * 1024), "anexo_max_pixels": (1_000_000, 50_000_000),
+    "max_paginas": (1, 5), "anexo_max_caracteres": (100, 30_000), "anexo_max_caracteres_total": (100, 30_000),
+    "anexo_conversao_s": (1, 60), "anexo_orcamento_s": (1, 90), "anexo_espera_s": (0, 120),
+    "anexos_janela_s": (30, 3600),
+}
+BINARIOS_DO_PDF = ("pdfinfo", "pdftotext", "pdftoppm")
 OBRIGATORIOS = ["nome", "conversa_id", "endereco", "persona_nome", "persona_tokens", "persona_autores",
                 "apresentacao", "fuso_horas", "pasta", "regras", "workspace", "provider", "modelo"]
 CHAVES_CONHECIDAS = set(PADROES) | set(OBRIGATORIOS) | {"configuracao_envio", "nome_regex"}
@@ -52,6 +65,7 @@ def _validar(bruto):
     _validar_envio(cfg)
     _validar_pesquisa(cfg)
     _validar_teto_de_consultas(cfg)
+    _validar_anexos(cfg)
     _validar_perfil(cfg)
     return cfg
 
@@ -107,6 +121,33 @@ def _validar_teto_de_consultas(cfg):
     teto = cfg["max_consultas_por_mensagem"]
     if isinstance(teto, bool) or not isinstance(teto, int) or not 1 <= teto <= 20:
         raise ErroAtento("`max_consultas_por_mensagem` deve ser um inteiro de 1 a 20")
+
+
+def _validar_anexos(cfg):
+    """`anexos` é a lista dos tipos aceitos e liga o bloco todo; vazia, os tetos só precisam ter tipo e faixa certos."""
+    tipos = cfg["anexos"]
+    if not isinstance(tipos, list) or any(not isinstance(t, str) or t not in TIPOS_DE_ANEXO for t in tipos) \
+            or len(set(tipos)) != len(tipos):
+        raise ErroAtento("`anexos` deve ser uma lista, sem repetição, com " + " e/ou ".join(
+            f'"{t}"' for t in TIPOS_DE_ANEXO))
+    for chave, (minimo, maximo) in FAIXAS_DE_ANEXO.items():
+        v = cfg[chave]
+        if isinstance(v, bool) or not isinstance(v, int) or not minimo <= v <= maximo:
+            raise ErroAtento(f"`{chave}` deve ser um inteiro de {minimo} a {maximo}")
+    if not tipos:
+        return  # sem anexos nada abaixo vale: o Grupo antigo segue rodando como estava
+    if cfg["anexos_janela_s"] > cfg["janela_min"] * 60:
+        raise ErroAtento("`anexos_janela_s` (segundos) não pode passar de `janela_min` (minutos) vezes 60")
+    if cfg["anexo_orcamento_s"] >= cfg["prazo_total_s"]:
+        raise ErroAtento("`anexo_orcamento_s` deve ser menor que `prazo_total_s`")
+    if cfg["anexo_conversao_s"] > cfg["anexo_orcamento_s"]:
+        raise ErroAtento("`anexo_conversao_s` não pode passar de `anexo_orcamento_s`")
+    if cfg["anexo_espera_s"] >= cfg["max_idade_min"] * 60:
+        raise ErroAtento("`anexo_espera_s` deve ser menor que `max_idade_min` (em segundos)")
+    if "pdf" in tipos:
+        faltam = [b for b in BINARIOS_DO_PDF if not shutil.which(b)]
+        if faltam:
+            raise ErroAtento(f"`anexos` com \"pdf\" precisa do poppler no PATH; falta: {', '.join(faltam)}")
 
 
 def _validar_envio(cfg):
