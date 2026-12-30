@@ -10,6 +10,7 @@ Status: em desenvolvimento. As versões marcadas estão nas tags do repositório
 
 - [Instalar o Atento em um servidor](docs/guias/instalar-em-servidor.md)
 - [Personalizar o Atento](docs/guias/personalizar-o-atento.md): mudar regras, acrescentar um Grupo, criar um Gatilho novo e agendar o Tick.
+- [Ligar imagem e PDF em um Grupo](docs/guias/ligar-anexos-em-um-grupo.md): a Persona vê o que o grupo mostra, e o que o dono aceita ao ligar.
 
 ## Para quem contribui
 

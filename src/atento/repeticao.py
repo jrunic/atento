@@ -25,6 +25,7 @@ DIVERGENCIAS_DO_TICK = (
     "consulta que falha não é repetida: a Candidata fica sem decisão",
     "sem semeadura nem retomada de Parada",
     "a Janela do modelo não leva a fala da Persona posterior à Candidata mais antiga do Lote",
+    "os anexos não se reproduzem: o arquivo de hoje não é o do dia, então nada é baixado nem entregue ao modelo",
 )
 
 

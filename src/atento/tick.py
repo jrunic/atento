@@ -6,7 +6,7 @@ from typing import Callable, Optional
 from .envio import decidir_envio, identificador_de_envio, podar, vagas
 from .erros import ErroAtento, ErroEnvioPermanente, ErroMarcadorExpirado
 from .classificacao import e_propria, mencoes_desconhecidas, tipo_de_provocacao
-from .plano import CONSULTAS_MAX, classificar_decisao, esquema_da_decisao, montar_pedido, planejar, sem_cpf
+from .plano import CONSULTAS_MAX, classificar_decisao, esquema_da_decisao, mascarar, montar_pedido, planejar
 
 VISTAS_MAX = 2000
 PENDENTE_MAX_MIN = 10
@@ -33,6 +33,8 @@ class Bordas:
     confirmar: Callable          # (identificador) -> estado do Envio no malote (str)
     parado: Callable             # () -> bool; há arquivo de Parada de Emergência, global ou do Grupo
     conferir: Callable = field(default=_sem_conferencia)  # () -> None; levanta se o workspace não é a pasta do Grupo
+    anexos: Optional[Callable] = None      # (plano, mensagens) -> preparo dos anexos (ver `conversao.preparar`); None = sem
+    limpar_anexos: Callable = field(default=lambda: None)  # () -> None; apaga o que o preparo deixou e a marca
     total: Optional[object] = None  # o Limite Total (LimiteTotal): vagas, cheio, registrar, trava; None = sem limite
 
 
@@ -98,6 +100,56 @@ def _descartar_na_retomada(estado, bordas, ids, relato):
     estado["vistas"] = (estado.get("vistas", []) + list(ids))[-VISTAS_MAX:]
     estado["tentativas"] = {i: v for i, v in estado.get("tentativas", {}).items() if i not in set(ids)}
     relato["retomada"] = len(ids)
+
+
+def _preparar_anexos(cfg, plano, msgs, bordas):
+    """O preparo dos anexos da consulta, ou None se o Grupo não os liga. Falha do preparo não derruba o Tick: a
+    consulta segue sem arquivos, e o pedido diz que eles não puderam ser entregues. A mensagem de cada arquivo entra
+    na janela do pedido (as referências do pedido e da Decisão são as da janela)."""
+    if not cfg.get("anexos") or bordas.anexos is None:
+        return None
+    try:
+        preparo = bordas.anexos(plano, msgs)
+    except Exception as e:  # só o tipo do erro: nunca a mensagem, que pode trazer caminho ou conteúdo
+        bordas.registrar({"evento": "anexos_falhou", "motivo": type(e).__name__})
+        bordas.limpar_anexos()
+        return {"imagens": [], "textos": [], "omitidos": [], "sem_anexos": True}
+    for o in preparo["omitidos"]:  # só o motivo e os ids: nunca conteúdo do arquivo nem nome que o remetente deu
+        bordas.registrar({"evento": "anexo_omitido", "id": o.get("id"), "motivo": o["motivo"], "para": o.get("para", [])})
+    ids = {e["mensagemId"] for lista in (preparo["imagens"], preparo["textos"], preparo["omitidos"])
+           for e in lista if e.get("mensagemId")}
+    na_janela = {m["id"] for m in plano["janela"]}
+    extras = [m for m in msgs if m["id"] in ids and m["id"] not in na_janela]
+    if extras:
+        plano["janela"] = sorted(plano["janela"] + extras, key=lambda m: m["ocorridaEm"])
+    return preparo
+
+
+def _consultar(cfg, estado, plano, nomes, regras, contexto, preparo, bordas):
+    """Uma consulta ao modelo. Com arquivos, a falha da consulta (recusa de imagem pelo cliente, pedido grande demais
+    para o argumento, tempo) tem uma segunda tentativa, sem arquivos e com o aviso no pedido: um arquivo não pode custar
+    a pergunta. A segunda conta no teto de consultas. O agente da primeira é arquivado antes de a marca sair: um agente
+    que sobrou (o `--wait-timeout` não o encerra) ainda não pode abrir página."""
+    esquema = esquema_da_decisao(cfg)
+    imagens = [i["caminho"] for i in (preparo or {}).get("imagens", [])]
+    com_arquivo = bool(imagens or (preparo or {}).get("textos"))
+    pedido = montar_pedido(cfg, plano, nomes, regras, contexto, preparo)
+    try:
+        return bordas.consultar(pedido, esquema, imagens=imagens) if imagens else bordas.consultar(pedido, esquema)
+    except ErroAtento as e:
+        if not com_arquivo:
+            raise
+        bordas.registrar({"evento": "consulta_repetida_sem_arquivos", "motivo": str(e)[:80]})
+        recolhido = True
+        try:
+            recolhido = bordas.arquivar() is not False
+        except ErroAtento:
+            recolhido = False
+        bordas.limpar_anexos(manter_marca=not recolhido)
+        for m, _ in plano["cands"]:
+            estado["consultas"][m["id"]] = estado["consultas"].get(m["id"], 0) + 1
+        bordas.gravar(estado)
+        return bordas.consultar(montar_pedido(cfg, plano, nomes, regras, contexto, {"sem_anexos": True}), esquema)
 
 
 def _editadas_a_reavaliar(cfg, estado, bordas, editados, relato):
@@ -253,7 +305,8 @@ def tick(cfg, estado, bordas, agora_ms):
             _descartar_decidida(estado, bordas, id_, "retomada da parada", agora_ms)
     bordas.conferir()  # o workspace do Paseo é a pasta do Grupo: o defeito aparece no primeiro Tick
     bordas.verificar()
-    bordas.arquivar()  # recolhe agente de Tick anterior morto no meio
+    recolhido = bordas.arquivar()  # recolhe agente de Tick anterior morto no meio
+    bordas.limpar_anexos(manter_marca=recolhido is False)  # a marca só sai se o agente de uma consulta morta saiu
     if not cfg["enviar"]:  # o texto da Persona não fica guardado num Grupo que não envia
         for id_ in list(estado.get("decididas", {})):
             _descartar_decidida(estado, bordas, id_, "envio desligado", agora_ms)
@@ -336,21 +389,28 @@ def tick(cfg, estado, bordas, agora_ms):
             return _parar(cfg, estado, bordas, agora_ms, relato, no_inicio=False)
         regras, contexto = bordas.regras()  # antes de gastar tentativa: regras ilegíveis não esgotam a Candidata
         nomes = bordas.nomes()  # idem: falha ao ler os participantes não gasta tentativa nem consulta
-        tentativas, consultas = estado.setdefault("tentativas", {}), estado.setdefault("consultas", {})
-        for m, _ in plano["cands"]:
-            tentativas[m["id"]] = tentativas.get(m["id"], 0) + 1
-            consultas[m["id"]] = consultas.get(m["id"], 0) + 1
         tipo_de = {m["id"]: t for m, t in plano["cands"]}
-        pergunta_de = {m["id"]: sem_cpf(m.get("conteudo"))[:200] for m, _ in plano["cands"]}
-        bordas.gravar(estado)
-        pedido = montar_pedido(cfg, plano, nomes, regras, contexto)
-        try:
-            decisao = bordas.consultar(pedido, esquema_da_decisao(cfg))
+        pergunta_de = {m["id"]: mascarar(cfg, m.get("conteudo"))[:200] for m, _ in plano["cands"]}
+        consultou, recolhido = False, True
+        try:  # do preparo ao fim da consulta: o que ficou no disco sai por qualquer caminho
+            preparo = _preparar_anexos(cfg, plano, msgs, bordas)
+            if preparo is not None and bordas.parado():  # a Parada pode ter chegado durante o preparo
+                return _parar(cfg, estado, bordas, agora_ms, relato, no_inicio=False)
+            tentativas, consultas = estado.setdefault("tentativas", {}), estado.setdefault("consultas", {})
+            for m, _ in plano["cands"]:
+                tentativas[m["id"]] = tentativas.get(m["id"], 0) + 1
+                consultas[m["id"]] = consultas.get(m["id"], 0) + 1
+            bordas.gravar(estado)
+            consultou = True
+            decisao = _consultar(cfg, estado, plano, nomes, regras, contexto, preparo, bordas)
         finally:
             try:
-                bordas.arquivar()
+                if consultou:
+                    recolhido = bordas.arquivar() is not False
             except ErroAtento:
-                pass  # não esconde o erro da consulta
+                recolhido = False  # não esconde o erro da consulta
+            finally:
+                bordas.limpar_anexos(manter_marca=not recolhido)
         c = classificar_decisao(cfg, plano, decisao)
         ok, recusadas, silenciadas, refs = c["ok"], c["recusadas"], c["silenciadas"], c["refs"]
         omitidas = set(c["omitidas"])

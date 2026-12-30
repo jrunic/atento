@@ -65,6 +65,7 @@ O dia é lido uma vez e aplicado às duas configurações. O relato traz as duas
 - **Consulta que falha não é repetida.** A Candidata fica sem decisão, com o motivo, e o código de saída é diferente de 0.
 - **A Janela do modelo não leva a fala da Persona posterior à Candidata**, que no dia real ainda não existia.
 - **As regras e o contexto são os de hoje**, não os da data repetida.
+- **Os anexos não se reproduzem.** A repetição não baixa nem entrega imagem ou PDF (o arquivo de hoje não é o do dia): ela mede os Gatilhos e as decisões só com o texto. Veja [Ligar imagem e PDF em um Grupo](ligar-anexos-em-um-grupo.md).
 - **A decisão do modelo varia entre chamadas.** Para medir um Perfil, compare o Gatilho (exato) e use a Decisão como tendência.
 
 ## Se a consulta ao modelo falha

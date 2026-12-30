@@ -58,7 +58,7 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 | `max_msgs` | 40 | Mensagens da Janela. |
 | `max_candidatas_por_lote` | 3 | Candidatas por chamada ao modelo. |
 | `max_consultas_por_mensagem` | 3 | De 1 a 20. Consultas ao modelo por mensagem, contadas as que falharam e as que vieram de edição de texto. Passado o teto, a Candidata é descartada (`teto de consultas`) e a edição não reabre a avaliação. Sem teto, uma mensagem editada a cada Tick poderia gerar cerca de 10 consultas dentro da idade máxima. |
-| `anexos` | `[]` | Lista dos tipos de anexo que a Persona vê: `"imagem"`, `"pdf"` (sem repetição). Vazia desliga tudo, e as chaves abaixo só são conferidas entre si com a lista não vazia. `"pdf"` exige `pdfinfo`, `pdftotext` e `pdftoppm` (poppler) no PATH. |
+| `anexos` | `[]` | Lista dos tipos de anexo que a Persona vê: `"imagem"`, `"pdf"` (sem repetição). Vazia desliga tudo, e as chaves abaixo só são conferidas entre si com a lista não vazia. `"pdf"` exige `pdfinfo`, `pdftotext` e `pdftoppm` (poppler) no PATH. Com `anexos`, `prazo_total_s` tem de passar `espera_do_modelo_s` mais 30 s de reserva (15 s de folga da chamada e 15 s para arquivar e enviar) em pelo menos `anexo_conversao_s`: com 75 s de espera do modelo e 105 s de prazo sobram 0 s, e a configuração é recusada. |
 | `max_anexos` | 3 | De 1 a 5. Anexos entregues por consulta; cada página de PDF em imagem conta um. |
 | `anexo_max_bytes` | 5242880 | De 1024 a 52428800. Tamanho máximo do arquivo; acima, o anexo é omitido (confere antes de baixar). |
 | `anexo_max_pixels` | 25000000 | De 1000000 a 50000000. Pixels máximos de uma imagem; o Paseo recusa a consulta inteira acima de 50 milhões. |
@@ -67,7 +67,7 @@ O estado guarda só ids, nunca o texto das mensagens do Grupo. Com o envio ligad
 | `anexo_max_caracteres_total` | 20000 | De 100 a 30000 (o pedido vai como argumento de linha de comando, que o sistema limita a cerca de 128 KiB). O mesmo, somando os anexos da consulta. |
 | `anexo_conversao_s` | 10 | De 1 a 60. Tempo máximo de cada conversão (`pdfinfo`, `pdftotext`, `pdftoppm`); estourou, o anexo é omitido. Não pode passar de `anexo_orcamento_s`. |
 | `anexo_orcamento_s` | 30 | De 1 a 90, e menor que `prazo_total_s`. Tempo total que a preparação dos anexos pode gastar no Tick; o resto é omitido. |
-| `anexo_espera_s` | 20 | De 0 a 120, e menor que `max_idade_min` em segundos. Quanto a consulta espera por um anexo que o malote ainda não baixou. |
+| `anexo_espera_s` | 90 | De 0 a 120, e menor que `max_idade_min` em segundos. Quanto a Candidata espera, contado da mensagem do anexo, por um anexo (dela ou de uma imagem anterior da mesma pessoa) que o malote ainda não baixou; passado o prazo, ela segue sem o anexo e o pedido diz que não chegou. Fica acima de `debounce_s` (45 s por padrão): o Debounce já espera isso, e um prazo menor nunca seguraria nada. |
 | `anexos_janela_s` | 300 | De 30 a 3600, e no máximo `janela_min` vezes 60. Quanto antes da Candidata um anexo da mesma pessoa ainda vale. |
 | `max_chars` | 700 | Tamanho máximo de uma Resposta. |
 | `enviar` | `false` | Liga o envio deste Grupo. É o único interruptor: o comando `tick` não tem opção de enviar. Tem de ser `true` ou `false` sem aspas; qualquer outro valor aborta o Tick. |
@@ -93,6 +93,8 @@ O pedido é instrução, não tranca. Com o Claude Code, a garantia vem do `.cla
 ```
 
 `WebFetch` não está no `deny` de propósito: uma regra `deny` vale mesmo com o hook dizendo `allow`, e quem decide a abertura de página é o porteiro, que libera só `http` e `https` para um nome que resolve apenas para endereço da internet pública e nega o resto. Ele julga o destino, não o conteúdo, e **não cobre** redirecionamento para endereço interno depois da checagem nem DNS que muda entre a checagem e a abertura (não medidos). Quem libera o WebSearch sem pessoa na frente é o hook: `permissions.allow` no projeto não liberou (medido no Claude Code 2.1.340). Se o hook falhar ao rodar, o Claude Code segue o fluxo de permissão normal, e sem `WebFetch` no `deny` isso o deixaria solto: por isso o comando termina em `|| exit 2` (hook que quebra bloqueia) e o porteiro tem prazo interno para a resolução do nome (a que passa do prazo é negada). O `|| exit 2` não cobre um hook que o cliente interrompe por tempo. Meça no seu servidor, com um agente descartável, antes de ligar o envio.
+
+Com `anexos` ligado, a consulta que leva imagem ou PDF não abre página: o Tick grava o arquivo `.atento-anexos-em-consulta` na `pasta` do Grupo enquanto ela dura (e o apaga depois, também em falha), e o porteiro nega `WebFetch` quando o `cwd` que o cliente lhe passa, que é a pasta do Grupo, tem esse arquivo. Sem `cwd` na entrada, o porteiro nega `WebFetch` sempre. A busca (`WebSearch`) continua liberada, e é um canal de saída de dados que o porteiro não fecha. Um porteiro anterior a esta versão não conhece a marca: `trocar-porteiro` o atualiza, e a sonda de anexo reprova o que não a conhece.
 
 A consulta pode levar mais que os 40 s padrão de `espera_do_modelo_s`: meça e ajuste junto com `prazo_total_s`.
 

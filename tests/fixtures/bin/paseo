@@ -13,7 +13,13 @@ case "$1" in
       [ -n "$STUB_SONDA_SEMJSON" ] && { echo "sem resposta"; exit 0; }
       exec python3 "$(dirname "$0")/paseo_workspace.py" agente sonda
     fi
+    if [ -n "$STUB_COPIA_IMAGENS" ]; then  # guarda uma cópia de cada --image na ordem em que chegou (o Tick apaga as suas)
+      n=0; prev=""
+      for a in "$@"; do [ "$prev" = "--image" ] && { n=$((n+1)); cp "$a" "$STUB_COPIA_IMAGENS/imagem-$n.png"; }; prev="$a"; done
+    fi
+    [ -n "$STUB_RUN_DEMORA_S" ] && sleep "$STUB_RUN_DEMORA_S"  # a consulta que demora: dá tempo de matar o Tick no meio
     [ -n "$STUB_GANCHO_RUN" ] && sh "$STUB_GANCHO_RUN"  # depois da consulta de cada rodada: o mundo muda no meio
+    case "$*" in *"--image "*) [ -n "$STUB_PASEO_RC_COM_IMAGEM" ] && { echo "imagem recusada" >&2; exit "$STUB_PASEO_RC_COM_IMAGEM"; } ;; esac
     [ -n "$STUB_PASEO_RC" ] && { echo "falha simulada" >&2; exit "$STUB_PASEO_RC"; }
     grupo=$(echo "$*" | sed -nE 's/.*--label atento(-repeticao)?=([^ ]+).*/\2/p' | tr 'a-z-' 'A-Z_')
     v="STUB_DECISAO_$grupo"
@@ -23,6 +29,7 @@ case "$1" in
          [ -n "$STUB_LS_RC" ] && { echo "falha simulada" >&2; exit "$STUB_LS_RC"; }
          rot=$(echo "$*" | sed -nE 's/.*--label (atento-sonda=[^ ]+).*/\1/p')
          exec python3 "$(dirname "$0")/paseo_workspace.py" agente ls "$rot" ;; esac
+       [ -n "$STUB_LS_RC" ] && { echo "falha simulada" >&2; exit "$STUB_LS_RC"; }
        # os agentes de cada rótulo: STUB_AGENTES_ATENTO (Tick) e STUB_AGENTES_REPETICAO; sem o cenário, um agente.
        # Como o paseo de verdade: o workspace do Grupo é de segundo plano, e sem --background a lista vem vazia.
        case "$*" in *"--background"*) ;; *) exit 0 ;; esac

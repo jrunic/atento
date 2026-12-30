@@ -17,7 +17,7 @@ PADROES = {
     # anexos (imagem e PDF): desligado por padrão; os tetos valem só com `anexos` não vazio
     "anexos": [], "max_anexos": 3, "anexo_max_bytes": 5 * 1024 * 1024, "anexo_max_pixels": 25_000_000,
     "max_paginas": 3, "anexo_max_caracteres": 8000, "anexo_max_caracteres_total": 20000, "anexo_conversao_s": 10,
-    "anexo_orcamento_s": 30, "anexo_espera_s": 20, "anexos_janela_s": 300,
+    "anexo_orcamento_s": 30, "anexo_espera_s": 90, "anexos_janela_s": 300,
 }
 TIPOS_DE_ANEXO = ("imagem", "pdf")
 FAIXAS_DE_ANEXO = {  # chave: (mínimo, máximo)
@@ -27,6 +27,8 @@ FAIXAS_DE_ANEXO = {  # chave: (mínimo, máximo)
     "anexos_janela_s": (30, 3600),
 }
 BINARIOS_DO_PDF = ("pdfinfo", "pdftotext", "pdftoppm")
+FOLGA_DA_CHAMADA_S = 15  # a folga que o Atento dá ao `paseo run` além da espera do modelo
+RESERVA_DO_FIM_S = 15    # o que sobra do prazo para arquivar o agente e pedir o Envio
 OBRIGATORIOS = ["nome", "conversa_id", "endereco", "persona_nome", "persona_tokens", "persona_autores",
                 "apresentacao", "fuso_horas", "pasta", "regras", "workspace", "provider", "modelo"]
 CHAVES_CONHECIDAS = set(PADROES) | set(OBRIGATORIOS) | {"configuracao_envio", "nome_regex"}
@@ -140,6 +142,12 @@ def _validar_anexos(cfg):
         raise ErroAtento("`anexos_janela_s` (segundos) não pode passar de `janela_min` (minutos) vezes 60")
     if cfg["anexo_orcamento_s"] >= cfg["prazo_total_s"]:
         raise ErroAtento("`anexo_orcamento_s` deve ser menor que `prazo_total_s`")
+    folga = cfg["prazo_total_s"] - (cfg["espera_do_modelo_s"] + FOLGA_DA_CHAMADA_S + RESERVA_DO_FIM_S)
+    if folga < cfg["anexo_conversao_s"]:
+        raise ErroAtento(f"com `anexos`, `prazo_total_s` ({cfg['prazo_total_s']}) tem de passar de `espera_do_modelo_s` "
+                         f"({cfg['espera_do_modelo_s']}) mais {FOLGA_DA_CHAMADA_S + RESERVA_DO_FIM_S} s de reserva em pelo "
+                         f"menos `anexo_conversao_s` ({cfg['anexo_conversao_s']}): hoje sobram {max(0, folga)} s, e nenhum "
+                         "arquivo seria entregue")
     if cfg["anexo_conversao_s"] > cfg["anexo_orcamento_s"]:
         raise ErroAtento("`anexo_conversao_s` não pode passar de `anexo_orcamento_s`")
     if cfg["anexo_espera_s"] >= cfg["max_idade_min"] * 60:

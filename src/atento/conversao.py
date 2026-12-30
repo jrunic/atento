@@ -111,6 +111,30 @@ def _imagens_do_pdf(arquivo, pasta, n, ate, timeout):
     return saida[:ate]
 
 
+NOMES_DO_ATENTO = re.compile(r"anexo-\d+\.(?:bin|png|jpg|webp|pdf)|pagina-\d+-\d+\.png|info\.txt|texto\.txt")
+
+
+def esvaziar(pasta):
+    """Apaga os arquivos que o Atento gera numa pasta de anexos (`anexo-N.*`, `pagina-N-M.png`, `info.txt`,
+    `texto.txt`) e só esses. Não segue atalho (nem o da pasta), não entra em subpasta e não levanta: devolve os nomes
+    que não conseguiu apagar. Pasta que não existe não é erro."""
+    if os.path.islink(pasta):
+        return []
+    try:
+        nomes = os.listdir(pasta)
+    except OSError:
+        return []
+    falhas = []
+    for nome in nomes:
+        caminho = os.path.join(pasta, nome)
+        if NOMES_DO_ATENTO.fullmatch(nome) and not os.path.isdir(caminho):
+            try:
+                os.unlink(caminho)
+            except OSError:
+                falhas.append(nome)
+    return falhas
+
+
 def _preparar_pasta(pasta):
     """A pasta é só deste Grupo e nasce vazia a cada preparo: sobra de um PDF anterior (`pagina-1-01.png` ordena
     antes de `pagina-1-1.png`) seria entregue como se fosse do PDF novo. Atalho no lugar da pasta não se segue."""
@@ -118,10 +142,7 @@ def _preparar_pasta(pasta):
         raise Omitir("pasta de anexos inválida")
     os.makedirs(pasta, mode=0o700, exist_ok=True)
     os.chmod(pasta, 0o700)
-    for nome in os.listdir(pasta):
-        caminho = os.path.join(pasta, nome)
-        if os.path.islink(caminho) or os.path.isfile(caminho):
-            os.unlink(caminho)
+    esvaziar(pasta)
 
 
 def preparar(cfg, unidades, pasta, midia, relogio=time.monotonic):

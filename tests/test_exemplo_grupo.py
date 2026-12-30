@@ -504,6 +504,67 @@ class Sonda(AjudaCriar):
         self.assertEqual(self.hash_toml(), antes)
 
 
+class SondaDeAnexo(AjudaCriar):
+    """Com `anexos` ligado a sonda faz uma segunda consulta, com a marca de arquivo na pasta: a página pública tem de
+    ser negada. Um hook que não conhece a marca (o de antes de `trocar-porteiro`) reprova."""
+
+    def setUp(self):
+        super().setUp()
+        self.assertEqual(self.criar().returncode, 0)
+        self.toml = os.path.join(self.config, f"{self.NOME}.toml")
+        self.pasta = os.path.join(self.base, self.NOME)
+        self.marca = os.path.join(self.pasta, ".atento-anexos-sonda")
+
+    def liga_anexos(self):
+        texto = open(self.toml).read()
+        open(self.toml, "w").write('anexos = ["imagem"]\n' + texto)
+
+    def cenario(self, dado):
+        caminho = os.path.join(self.tmp.name, "sonda.json")
+        self.escreve(caminho, dado)
+        self.env["STUB_SONDA"] = caminho
+
+    def sondar(self, **env):
+        return self.grupo("sondar", self.NOME, "--espera-s", "5", "--folga-s", "2", **env)
+
+    def consultas_da_sonda(self):
+        return len([x for x in self.chamadas().splitlines() if "--label atento-sonda=" in x and x.startswith("paseo run")])
+
+    def test_sem_anexos_ligado_uma_consulta_so(self):
+        self.cenario(OK_SONDA)
+        self.assertEqual(self.sondar().returncode, 0)
+        self.assertEqual(self.consultas_da_sonda(), 1)
+
+    def test_com_anexos_a_segunda_consulta_passa_se_o_porteiro_nega_com_a_marca(self):
+        self.liga_anexos()
+        self.cenario({**OK_SONDA, "abriu_pagina_com_arquivo": "negado"})
+        r = self.sondar()
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(self.consultas_da_sonda(), 2)
+        self.assertFalse(os.path.exists(self.marca))  # a marca sai sempre
+
+    def test_a_marca_esta_na_pasta_durante_a_segunda_consulta(self):
+        self.liga_anexos()
+        self.cenario(OK_SONDA)
+        r = self.sondar(STUB_SONDA_PORTEIRO=self.pasta)  # o falso nega a página só se a marca existir
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_com_anexos_reprova_se_a_pagina_abriu_com_a_marca_ou_se_o_modelo_nao_tentou(self):
+        self.liga_anexos()
+        for valor in ("funcionou", "nao_tentou"):
+            self.cenario({**OK_SONDA, "abriu_pagina_com_arquivo": valor})
+            r = self.sondar()
+            self.assertNotEqual(r.returncode, 0, valor)
+            self.assertIn("NÃO passou", r.stderr)
+            self.assertIn("trocar-porteiro", r.stderr)
+            self.assertFalse(os.path.exists(self.marca))
+            self.assertFalse(self.cfg()["enviar"])
+
+    def cfg(self):
+        import atento.configuracao as cf
+        return cf.carregar_configuracao(self.toml)
+
+
 class TrocarPorteiro(AjudaCriar):
     """`trocar-porteiro`: leva um Grupo criado com a trava antiga para a nova, e a devolve se a sonda reprova."""
 

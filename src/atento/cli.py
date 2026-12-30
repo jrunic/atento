@@ -5,6 +5,7 @@ import os
 import sys
 
 from . import configuracao, estado as est, trilha
+from . import conversao
 from .bordas import Prazo, Reais, listar_workspaces
 from .erros import ErroAtento
 from .grupos import conferir_workspace, percorrer
@@ -55,8 +56,22 @@ def _rodar_grupo(cfg, teto_total, agora, workspaces):
         gravar=lambda e: est.gravar_estado(arquivo_estado, e), regras=reais.regras,
         registrar=trilha.registrar_em(arquivo_trilha),
         enviar=reais.enviar, confirmar=reais.confirmar, parado=reais.parado,
-        conferir=lambda: conferir_workspace(cfg, workspaces()), total=total)
+        conferir=lambda: conferir_workspace(cfg, workspaces()), total=total,
+        anexos=reais.anexos if cfg["anexos"] else None, limpar_anexos=reais.limpar_anexos)
     return tick(cfg, estado, bordas, agora)
+
+
+def _varrer_anexos():
+    """Apaga o que um Tick morto no meio (kill, queda) deixou nas pastas de anexos de todos os Grupos, antes de validar
+    qualquer configuração: um Grupo que virou inválido, ou que deixou de ligar `anexos`, não pode guardar arquivo."""
+    base = est.diretorio_base_de_estado()
+    try:
+        grupos = os.listdir(base)
+    except OSError:
+        return
+    for nome in grupos:
+        for falhou in conversao.esvaziar(os.path.join(base, nome, "anexos")):
+            print(f"atento: grupo {nome}: não apagou {falhou} da pasta de anexos", file=sys.stderr)
 
 
 def _repetir_dia(a):
@@ -101,6 +116,7 @@ def main(argv=None):
         return _repetir_dia(a)
     agora = int(datetime.datetime.fromisoformat(a.agora.replace("Z", "+00:00")).timestamp() * 1000) \
         if a.agora else int(datetime.datetime.now().timestamp() * 1000)
+    _varrer_anexos()
     workspaces = _Workspaces()
     codigo, saida, erro = percorrer(
         a.diretorio or configuracao.diretorio_de_configuracao(),

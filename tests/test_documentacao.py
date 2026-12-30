@@ -212,7 +212,7 @@ class Documentacao(unittest.TestCase):
 
 
 GUIAS_NOVOS = ("personalizar-o-atento.md", "mudar-regras-e-contexto-de-um-grupo.md", "acrescentar-um-grupo.md",
-               "criar-gatilho-ou-perfil-novo.md", "agendar-o-tick.md")
+               "criar-gatilho-ou-perfil-novo.md", "agendar-o-tick.md", "ligar-anexos-em-um-grupo.md")
 
 # o que cada guia precisa dizer (a distribuição dos itens do critério 2 da spec do ciclo 6)
 OBRIGATORIOS_POR_GUIA = {
@@ -226,6 +226,11 @@ OBRIGATORIOS_POR_GUIA = {
     "criar-gatilho-ou-perfil-novo.md": ["lista padrão", "conta no GitHub", "fora do Atento", "repetir-dia",
                                         "tipo_de_provocacao", "MUDAM", "PADROES", "para fora do diretório de configuração", "remote add",
                                         "logo antes"],
+    "ligar-anexos-em-um-grupo.md": ["dono do Grupo", "histórico do cliente", "trocar-porteiro", "poppler", "não abre página",
+                                    "**não** cobre", "anexo_omitido", "canal de saída de dados", "cinco execuções são amostra",
+                                    "Parada", "não baixa nem entrega arquivo", "pior caso", "regras-modelo.txt", "cala a Persona",
+                                    "lista de processos", "Um arquivo citado de outra pessoa", "contorna a sonda",
+                                    ".atento-anexos-sonda", "consulta_repetida_sem_arquivos", "A sonda prova só isso"],
     "agendar-o-tick.md": ["Trava de execução", "teto de tempo", "Parada de Emergência", "flock -n", "timeout 110",
                           "TimeoutStartSec", "castor", "ultimo_tick_ok_ms", "XDG_RUNTIME_DIR"],
 }
@@ -335,3 +340,11 @@ class PorteiroDocumentado(unittest.TestCase):
         guia = dict(documentos())["docs/guias/mudar-regras-e-contexto-de-um-grupo.md"]
         for trecho in ("trocar-porteiro", "devolve os dois arquivos", "outro nome", "teto de consultas"):
             self.assertIn(trecho, guia)
+
+    def test_a_marca_de_arquivo_esta_documentada_com_o_nome_que_o_codigo_usa(self):
+        from atento import bordas
+        docs = dict(documentos())
+        self.assertIn(bordas.MARCA_DE_ANEXOS, docs["docs/referencias/configuracao-de-um-grupo.md"])
+        self.assertIn("segunda consulta", docs["docs/referencias/exemplo-grupo.md"])
+        self.assertIn("`anexo_omitido`", docs["docs/guias/mudar-regras-e-contexto-de-um-grupo.md"])
+        self.assertIn("**Anexo entregue**", docs["GLOSSARIO.md"])

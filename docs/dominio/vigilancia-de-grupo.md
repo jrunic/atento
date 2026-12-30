@@ -84,6 +84,12 @@ Termos em `GLOSSARIO.md`: Persona, Grupo, Workspace do Grupo, Gatilho, Perfil de
 - **Regras:** aplica Debounce, idade máxima, tentativas, teto de consultas por mensagem e teto do Lote.
 - **Não-funcionais:** Padrão. Função pura, não muda o estado.
 
+### preparar-anexos
+- Só em Grupo com `anexos` não vazio, depois de ler as regras e os nomes e antes de gastar a tentativa.
+- Escolhe os anexos das Candidatas (da mensagem delas e da mesma pessoa até `anexos_janela_s` antes), baixa por `malote midia`, converte (PDF em texto ou em imagem das páginas) e mede. Toda falha de um anexo o omite, com o motivo; a preparação nunca derruba o Tick. A Parada é conferida de novo depois dela.
+- Grava a marca de arquivo na pasta do Grupo enquanto a consulta leva arquivo (o porteiro nega a abertura de página) e apaga a pasta de anexos e a marca ao fim da consulta, também em falha; o início de todo `tick` apaga as pastas de anexos de todos os Grupos, e o `arquivar` do início do Tick recolhe o agente de uma consulta morta antes de a marca sair.
+- A consulta com imagem que falha tem uma segunda tentativa, sem arquivos, com o aviso no pedido.
+
 ### consultar-modelo
 - **Ator:** sistema.
 - **Entrada:** pedido montado com regras e contexto do Workspace do Grupo, Janela e Candidatas.

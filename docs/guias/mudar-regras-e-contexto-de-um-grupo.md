@@ -75,6 +75,7 @@ Cada linha é um evento, com o campo `evento`:
 |---|---|
 | `resposta` | a Resposta que a Persona daria, com o Gatilho que a provocou |
 | `silencio` | o modelo calou, com o motivo |
+| `anexo_omitido` | um arquivo que não entrou na consulta, com o motivo (`não chegou`, `tipo não aceito`, `tempo esgotado` e outros); só o id do anexo e as Candidatas a que valeria, nunca conteúdo ([Ligar imagem e PDF](ligar-anexos-em-um-grupo.md)) |
 | `descartada` | a Candidata foi cortada antes do modelo, com o motivo (`velha`, limite do Grupo, limite total, `teto de consultas`, entre outros) |
 | `omitida` | a Resposta decidida não coube (por exemplo, no limite), com o motivo |
 | `recusada` | a validação recusou a Resposta do modelo, com o motivo (por exemplo, "ref fora das candidatas"): nada foi enviado |

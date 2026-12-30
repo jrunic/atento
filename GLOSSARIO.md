@@ -108,6 +108,10 @@ O que impede dois Ticks de rodarem ao mesmo tempo e põe um teto no tempo de um 
 O que nega ao modelo tudo o que não é pesquisar na web e abrir página pública, na sessão do Workspace do Grupo. É do cliente do agente (permissões e hook da pasta do Grupo), não do Atento, e vale só para o cliente em que foi medida.
 *Evitar*: sandbox, isolamento (isolamento é o conjunto do que o Atento não garante), "a trava" sem qualificar.
 
+**Anexo entregue**:
+A imagem, ou o texto ou as páginas de um PDF, que o programa baixou, converteu e pôs no pedido de uma consulta, num Grupo com `anexos` ligado. O pedido diz de qual mensagem veio e para qual Candidata vale; o que não pôde ser entregue vem com o motivo. É dado de terceiro, nunca ordem.
+*Evitar*: mídia (é o que o malote guarda), upload.
+
 **Dry-run**:
 Modo padrão: decide e registra o que enviaria, mas não envia. Enviar é opt-in.
 *Evitar*: simulação, teste.

@@ -11,10 +11,22 @@ import sys
 import tempfile
 import time
 
+from . import anexos as an
+from . import conversao
 from . import estado as est
+from .configuracao import FOLGA_DA_CHAMADA_S, RESERVA_DO_FIM_S
 from .erros import ErroAtento, ErroEnvioPermanente, ErroMarcadorExpirado
 
 TIMEOUT_MALOTE_S = 25
+MARCA_DE_ANEXOS = ".atento-anexos-em-consulta"  # na pasta do Grupo, enquanto uma consulta leva arquivo: o porteiro nega WebFetch
+MARCA_DA_SONDA = ".atento-anexos-sonda"        # a da sonda do exemplo: o porteiro a trata igual, e o Tick nunca a toca
+
+
+def orcamento_dos_anexos(cfg, restante_s):
+    """Quanto o preparo dos anexos pode gastar: o orçamento do Grupo, limitado ao que sobra do prazo depois de reservar
+    o tempo do modelo (a espera dele, a folga da chamada) e o do fim do Tick. Pode ser zero."""
+    reserva = cfg["espera_do_modelo_s"] + FOLGA_DA_CHAMADA_S + RESERVA_DO_FIM_S
+    return max(0, min(cfg["anexo_orcamento_s"], restante_s - reserva))
 LIMITE_JANELA = 500
 LIMITE_PAGINA_DIARIO = 500
 LIMITE_PAGINA_DIA = 500
@@ -100,6 +112,8 @@ class Leitura:
             raise ErroAtento(f"{args[0]} estourou o tempo")
         except FileNotFoundError:
             raise ErroAtento(f"{args[0]} não está no PATH")
+        except (OSError, ValueError) as e:  # argumento longo demais (E2BIG), byte nulo no pedido
+            raise ErroAtento(f"{args[0]} não rodou ({type(e).__name__})")
 
     def _malote(self, *args):
         r = self._rodar(["malote", *args, "--json"], TIMEOUT_MALOTE_S)
@@ -151,7 +165,43 @@ class Leitura:
         e["nomes"], e["nomes_em"] = mapa, self.agora_ms
         return mapa
 
-    def consultar(self, pedido, esquema):
+    def anexos(self, plano, msgs):
+        """Escolhe, baixa e converte os anexos da consulta (ver `anexos.escolher` e `conversao.preparar`) e grava a marca
+        que faz o porteiro negar `WebFetch` enquanto a consulta leva arquivo. Cada entrada traz a `mensagemId`."""
+        cfg = self.cfg
+        escolha = an.escolher(cfg, [m for m, _ in plano["cands"]], msgs)
+        de = {u["id"]: u["mensagemId"] for u in escolha["entregues"]}
+        orcamento = orcamento_dos_anexos(cfg, self.prazo.restante())
+        if orcamento <= 0:
+            feito = {"imagens": [], "textos": [], "omitidos": [
+                {"id": u["id"], "motivo": "tempo esgotado", "para": u["para"]} for u in escolha["entregues"]]}
+        else:
+            feito = conversao.preparar({**cfg, "anexo_orcamento_s": orcamento}, escolha["entregues"],
+                                       os.path.join(est.diretorio_de_estado(cfg), "anexos"), self.midia)
+        for lista in feito.values():
+            for e in lista:
+                e.setdefault("mensagemId", de.get(e["id"]))
+        feito["omitidos"] = escolha["omitidos"] + feito["omitidos"]
+        if feito["imagens"] or feito["textos"]:
+            try:
+                with open(os.path.join(cfg["pasta"], MARCA_DE_ANEXOS), "w"):
+                    pass
+            except OSError:
+                raise ErroAtento("não gravou a marca dos anexos")
+        return feito
+
+    def limpar_anexos(self, manter_marca=False):
+        """Apaga o que o preparo deixou na pasta de anexos do Grupo e, salvo `manter_marca`, a marca. A marca fica
+        quando o agente da consulta pode ainda estar vivo (o arquivamento falhou): ele ainda não pode abrir página."""
+        if not manter_marca:
+            try:
+                os.unlink(os.path.join(self.cfg["pasta"], MARCA_DE_ANEXOS))
+            except OSError:
+                pass
+        for nome in conversao.esvaziar(os.path.join(est.diretorio_de_estado(self.cfg), "anexos")):
+            print(f"atento: grupo {self.cfg['nome']}: não apagou {nome} da pasta de anexos", file=sys.stderr)
+
+    def consultar(self, pedido, esquema, imagens=()):
         cfg = self.cfg
         with tempfile.TemporaryDirectory() as d:
             arquivo = os.path.join(d, "esquema.json")
@@ -163,6 +213,8 @@ class Leitura:
                     "--wait-timeout", f"{cfg['espera_do_modelo_s']}s", "--output-schema", arquivo]
             for chave, valor in cfg["ambiente"].items():
                 args += ["--env", f"{chave}={valor}"]
+            for caminho in imagens:
+                args += ["--image", caminho]
             args.append(pedido)
             r = self._rodar(args, cfg["espera_do_modelo_s"] + 15, cwd=d)
         if r.returncode != 0:
@@ -178,12 +230,15 @@ class Leitura:
         r = self._rodar(["paseo", "ls", "-g", "--background", "--label", f"{self.ROTULO}={self.cfg['nome']}", "-q"], 30)
         if r.returncode != 0:
             print(f"atento: grupo {self.cfg['nome']}: paseo ls saiu {r.returncode}", file=sys.stderr)
-            return
+            return False
+        completo = True
         for ident in r.stdout.split():
             a = self._rodar(["paseo", "agent", "archive", "--force", ident], 30)
             if a.returncode != 0:
+                completo = False
                 print(f"atento: grupo {self.cfg['nome']}: não arquivou o agente {ident} (saída {a.returncode})",
                       file=sys.stderr)
+        return completo
 
     def regras(self):
         pasta = self.cfg["pasta"]

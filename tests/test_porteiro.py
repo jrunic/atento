@@ -7,6 +7,7 @@ import os
 import runpy
 import socket
 import sys
+import tempfile
 import time
 import unittest
 from unittest import mock
@@ -61,8 +62,52 @@ def decidir(entrada, bruta=False):
     return h["permissionDecision"], h["permissionDecisionReason"]
 
 
-def web(url):
-    return {"tool_name": "WebFetch", "tool_input": {"url": url}}
+_PASTA = tempfile.TemporaryDirectory()  # a pasta do Grupo que o hook recebe em `cwd`
+
+
+def web(url, **extra):
+    return {"tool_name": "WebFetch", "tool_input": {"url": url}, "cwd": _PASTA.name, **extra}
+
+
+class ComArquivoNaConsulta(unittest.TestCase):
+    """Consulta que leva imagem ou PDF: a marca na pasta do Grupo faz o porteiro negar `WebFetch`, porque um arquivo
+    de terceiro pode mandar abrir um endereço público com dado na URL."""
+
+    def setUp(self):
+        self.pasta = tempfile.TemporaryDirectory()
+        self.addCleanup(self.pasta.cleanup)
+        self.marca = os.path.join(self.pasta.name, ".atento-anexos-em-consulta")
+
+    def test_com_a_marca_a_pagina_publica_e_negada_e_a_busca_continua_liberada(self):
+        with open(self.marca, "w"):
+            pass
+        self.assertEqual(decidir(web("https://publico.example/", cwd=self.pasta.name))[0], "deny")
+        self.assertEqual(decidir({"tool_name": "WebSearch", "cwd": self.pasta.name})[0], "allow")
+
+    def test_a_marca_da_sonda_vale_igual_e_o_tick_nao_a_apaga(self):
+        with open(os.path.join(self.pasta.name, ".atento-anexos-sonda"), "w"):
+            pass
+        self.assertEqual(decidir(web("https://publico.example/", cwd=self.pasta.name))[0], "deny")
+
+    def test_sem_a_marca_a_pagina_publica_passa(self):
+        self.assertEqual(decidir(web("https://publico.example/", cwd=self.pasta.name))[0], "allow")
+
+    def test_marca_que_e_atalho_quebrado_tambem_nega(self):
+        os.symlink("/nao/existe", self.marca)
+        self.assertEqual(decidir(web("https://publico.example/", cwd=self.pasta.name))[0], "deny")
+
+    def test_cwd_ausente_ou_estranho_nega(self):
+        base = {"tool_name": "WebFetch", "tool_input": {"url": "https://publico.example/"}}
+        self.assertEqual(decidir(base)[0], "deny")
+        for cwd in (None, 5, "", "relativa/pasta", ["/tmp"]):
+            self.assertEqual(decidir({**base, "cwd": cwd})[0], "deny", repr(cwd))
+
+    def test_o_nome_da_marca_e_o_mesmo_do_tick(self):
+        from atento import bordas
+        with open(PORTEIRO) as f:
+            fonte = f.read()
+        self.assertIn(bordas.MARCA_DE_ANEXOS, fonte)
+        self.assertIn(bordas.MARCA_DA_SONDA, fonte)
 
 
 class Porteiro(unittest.TestCase):

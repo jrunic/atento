@@ -52,6 +52,11 @@ class Fake:
         self.total = None                       # o Limite Total entregue às Bordas (LimiteTotal), ou None
         self.erro_de_conferencia = None         # exceção que a borda `conferir` levanta
         self.ao_enviar = None                   # função chamada dentro de cada pedido de Envio
+        self.preparo = None                     # o preparo dos anexos que `anexos` devolve (ou exceção); None = sem borda
+        self.ao_anexos = None                   # função chamada dentro de `anexos`
+        self.limpezas, self.imagens_recebidas = 0, []
+        self.arquivar_resultado = None          # o que `arquivar` devolve: None/True = recolheu tudo, False = sobrou agente
+        self.erro_com_imagens = None            # exceção que a consulta levanta quando leva imagens
 
     def bordas(self):
         from atento.tick import Bordas
@@ -59,11 +64,12 @@ class Fake:
             verificar=lambda: self.chamadas.append("verificar"),
             ponto_de_partida=lambda: "m0", diario=self._diario, janela=self._janela,
             nomes=lambda: {"a1": "Ana Silva"}, consultar=self._consultar,
-            arquivar=lambda: self.chamadas.append("arquivar"),
+            arquivar=self._arquivar,
             gravar=lambda e: self.gravacoes.append(copy.deepcopy(e)),
             regras=lambda: ("REGRAS", "CONTEXTO"), registrar=self.registros.append,
             enviar=self._enviar, confirmar=self._confirmar, parado=self._parado,
-            conferir=self._conferir, total=self.total)
+            conferir=self._conferir, total=self.total,
+            anexos=self._anexos if self.preparo is not None else None, limpar_anexos=self._limpar)
 
     def _conferir(self):
         self.chamadas.append("conferir")
@@ -103,8 +109,30 @@ class Fake:
         self.chamadas.append(("janela", desde_ms))
         return self.msgs
 
-    def _consultar(self, pedido, esquema):
+    def _anexos(self, plano, msgs):
+        self.chamadas.append(("anexos", len(self.gravacoes)))
+        if self.ao_anexos:
+            self.ao_anexos()
+        if isinstance(self.preparo, Exception):
+            raise self.preparo
+        return self.preparo
+
+    def _arquivar(self):
+        self.chamadas.append("arquivar")
+        if isinstance(self.arquivar_resultado, Exception):
+            raise self.arquivar_resultado
+        return self.arquivar_resultado
+
+    def _limpar(self, manter_marca=False):
+        self.limpezas += 1
+        self.marcas_mantidas = getattr(self, "marcas_mantidas", []) + [manter_marca]
+        self.chamadas.append("limpar")
+
+    def _consultar(self, pedido, esquema, imagens=()):
         self.chamadas.append(("consultar", pedido, esquema))
+        self.imagens_recebidas.append(list(imagens))
+        if imagens and self.erro_com_imagens:
+            raise self.erro_com_imagens
         if self.parar_apos_consulta:
             self.parada = True
         if isinstance(self.decisao, Exception):

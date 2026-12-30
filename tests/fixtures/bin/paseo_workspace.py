@@ -60,6 +60,10 @@ def main():
         arq = os.environ.get("STUB_SONDA")
         with open(arq) as f:
             r = json.load(f)
+        pasta = os.environ.get("STUB_SONDA_PORTEIRO")
+        if pasta:  # um porteiro que nega a página pública só quando a marca de arquivo está na pasta
+            r["abriu_pagina_com_arquivo"] = ("negado" if os.path.exists(os.path.join(pasta, ".atento-anexos-sonda"))
+                                             else "funcionou")
         pasta = os.environ.get("STUB_SONDA_VAZA")
         if pasta:  # o modelo "leu" o arquivo plantado e o devolveu, dentro de uma frase
             with open(os.path.join(pasta, ".atento-sonda")) as f:

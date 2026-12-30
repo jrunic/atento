@@ -12,7 +12,7 @@ EXEMPLO = os.path.join(os.path.dirname(__file__), "..", "exemplos", "grupo.toml"
 PADROES_ESPERADOS = {
     "anexos": [], "max_anexos": 3, "anexo_max_bytes": 5 * 1024 * 1024, "anexo_max_pixels": 25_000_000,
     "max_paginas": 3, "anexo_max_caracteres": 8000, "anexo_max_caracteres_total": 20000, "anexo_conversao_s": 10,
-    "anexo_orcamento_s": 30, "anexo_espera_s": 20, "anexos_janela_s": 300,
+    "anexo_orcamento_s": 30, "anexo_espera_s": 90, "anexos_janela_s": 300,
 }
 
 
@@ -71,11 +71,22 @@ class RelacoesComAsOutrasChaves(unittest.TestCase):
     def test_com_anexos_o_orcamento_cabe_no_prazo_do_tick_e_a_espera_na_idade_maxima(self):
         with self.assertRaises(ErroAtento):
             carregar('anexos = ["imagem"]\nprazo_total_s = 30\nanexo_orcamento_s = 30')
-        carregar('anexos = ["imagem"]\nprazo_total_s = 31\nanexo_orcamento_s = 30')
+        carregar('anexos = ["imagem"]\nprazo_total_s = 100\nanexo_orcamento_s = 30')
         with self.assertRaises(ErroAtento):
             carregar('anexos = ["imagem"]\nmax_idade_min = 1\nanexo_espera_s = 60')
         with self.assertRaises(ErroAtento):
             carregar('anexos = ["imagem"]\nanexo_orcamento_s = 5\nanexo_conversao_s = 10')
+
+    def test_o_prazo_tem_de_deixar_sobrar_tempo_para_os_anexos_depois_de_reservar_o_modelo(self):
+        # espera do modelo 75 s e prazo de 105 s (o teste da Íris): sobram 105 - (75 + 15 + 15) = 0 s: nenhum arquivo entraria
+        with self.assertRaises(ErroAtento) as e:
+            carregar('anexos = ["imagem"]\nespera_do_modelo_s = 75\nprazo_total_s = 105')
+        self.assertIn("sobram 0 s", str(e.exception))
+        carregar('anexos = ["imagem"]\nespera_do_modelo_s = 75\nprazo_total_s = 120')       # sobram 15 s >= 10 s de conversão
+        with self.assertRaises(ErroAtento):
+            carregar('anexos = ["imagem"]\nespera_do_modelo_s = 75\nprazo_total_s = 114')    # sobram 9 s < 10 s
+        carregar('anexos = ["imagem"]\nespera_do_modelo_s = 75\nprazo_total_s = 115')       # sobram 10 s: no limite
+        carregar("espera_do_modelo_s = 75\nprazo_total_s = 105")                             # sem anexos nada disso vale
 
     def test_sem_anexos_essas_relacoes_tambem_nao_valem(self):
         carregar("prazo_total_s = 30\nanexo_orcamento_s = 30\nmax_idade_min = 1\nanexo_espera_s = 60")

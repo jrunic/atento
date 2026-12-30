@@ -51,7 +51,8 @@ case "$1" in
     # malote midia <id> --saida <arquivo>: copia STUB_MIDIA_ARQUIVO; STUB_MIDIA_RC falha (404, 502, 413 ...)
     [ -n "$STUB_MIDIA_RC" ] && { echo "falha simulada" >&2; exit "$STUB_MIDIA_RC"; }
     saida=$(echo "$*" | sed -nE 's/.*--saida ([^ ]+).*/\1/p')
-    cp "$STUB_MIDIA_ARQUIVO" "$saida" ;;
+    v="STUB_MIDIA_ARQUIVO_$(echo "$2" | tr 'a-z-' 'A-Z_')"   # um arquivo por anexo; sem ele, o do cenário
+    cp "${!v:-$STUB_MIDIA_ARQUIVO}" "$saida" ;;
   envio)
     case "$2" in
       estado)

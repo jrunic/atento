@@ -42,6 +42,16 @@ class NomesERegrasUmaVez(base.RepetirDia):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout)["configuracao"]["regras"], hashlib.sha256(original).hexdigest()[:12])
 
+    def test_com_anexos_ligado_a_repeticao_nao_baixa_nem_entrega_arquivo_e_diz_que_nao_reproduz(self):
+        import json
+        self.escreve_config('anexos = ["imagem"]\n')
+        r = self.repetir("--json")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertNotIn("malote midia", self.chamadas())
+        self.assertNotIn("--image", self.chamadas())
+        divergencias = json.loads(r.stdout)["divergencias_do_tick"]
+        self.assertTrue([d for d in divergencias if d.startswith("os anexos não se reproduzem")])
+
     def test_o_mesmo_com_a_alternativa(self):
         alt = self.outro("alternativa.toml", "debounce_s = 30\n")
         r = self.repetir("--alternativa", alt, **self.gancho_apaga_regras())

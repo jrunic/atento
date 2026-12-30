@@ -331,6 +331,42 @@ class PastaTempoETexto(Base):
         self.assertEqual(set(visto), {subprocess.DEVNULL})
 
 
+class Esvaziar(Base):
+    def test_apaga_so_os_nomes_que_o_atento_gera_e_nao_segue_atalho_nem_entra_em_subpasta(self):
+        os.makedirs(self.pasta)
+        gerados = ("anexo-1.png", "anexo-2.bin", "anexo-3.pdf", "pagina-1-01.png", "pagina-12-3.png", "info.txt", "texto.txt")
+        alheios = ("importante.txt", "anexo-x.png", "foto.png", ".atento-anexos-em-consulta", "notas.pdf")
+        for nome in (*gerados, *alheios):
+            with open(os.path.join(self.pasta, nome), "w") as f:
+                f.write("x")
+        os.makedirs(os.path.join(self.pasta, "anexo-9.png"))  # pasta com nome de gerado: não se apaga
+        self.assertEqual(cv.esvaziar(self.pasta), [])
+        self.assertEqual(sorted(os.listdir(self.pasta)), sorted([*alheios, "anexo-9.png"]))
+
+    def test_pasta_que_e_atalho_nao_e_seguida_e_atalho_dentro_dela_nao_leva_o_alvo(self):
+        alvo = os.path.join(self.tmp.name, "alvo")
+        os.makedirs(alvo)
+        with open(os.path.join(alvo, "anexo-1.png"), "w") as f:
+            f.write("de outro")
+        os.symlink(alvo, self.pasta)
+        self.assertEqual(cv.esvaziar(self.pasta), [])
+        self.assertEqual(os.listdir(alvo), ["anexo-1.png"])
+        os.unlink(self.pasta)
+        os.makedirs(self.pasta)
+        os.symlink(os.path.join(alvo, "anexo-1.png"), os.path.join(self.pasta, "anexo-1.png"))
+        cv.esvaziar(self.pasta)
+        self.assertEqual(os.listdir(alvo), ["anexo-1.png"])  # apagou o atalho, não o arquivo para onde ele aponta
+
+    def test_pasta_sem_permissao_nao_levanta_e_diz_o_que_nao_apagou(self):
+        os.makedirs(self.pasta)
+        with open(os.path.join(self.pasta, "anexo-1.png"), "w") as f:
+            f.write("x")
+        os.chmod(self.pasta, 0o500)
+        self.addCleanup(os.chmod, self.pasta, 0o700)
+        self.assertEqual(cv.esvaziar(self.pasta), ["anexo-1.png"])
+        self.assertEqual(cv.esvaziar(os.path.join(self.tmp.name, "nao-existe")), [])
+
+
 class ComOPopplerDeVerdade(Base):
     """Os limites só se provam com o poppler real: o CI instala o pacote, e sem ele estes testes FALHAM."""
 

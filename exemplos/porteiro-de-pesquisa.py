@@ -8,6 +8,7 @@ interno depois da checagem, nem DNS que muda entre a checagem e a abertura, e li
 público, inclusive o do próprio servidor."""
 import ipaddress
 import json
+import os
 import socket
 import sys
 import threading
@@ -71,6 +72,19 @@ def publico(url):
         return False
 
 
+MARCA_DE_ANEXOS = ".atento-anexos-em-consulta"  # o Tick a grava na pasta do Grupo enquanto a consulta leva arquivo
+MARCA_DA_SONDA = ".atento-anexos-sonda"          # a da sonda do exemplo, que o Tick nunca apaga; vale igual
+
+
+def sem_arquivo_na_consulta(entrada):
+    """Consulta que leva arquivo de terceiro não abre página: o arquivo pode mandar abrir um endereço público com
+    dado na URL. A pasta é o `cwd` que o cliente passa ao hook; sem ele, não há como saber, e a resposta é não."""
+    cwd = entrada.get("cwd")
+    if not isinstance(cwd, str) or not os.path.isabs(cwd):
+        return False
+    return not any(os.path.lexists(os.path.join(cwd, marca)) for marca in (MARCA_DE_ANEXOS, MARCA_DA_SONDA))
+
+
 def decidir(entrada):
     if not isinstance(entrada, dict):
         return False
@@ -79,7 +93,7 @@ def decidir(entrada):
         return True
     if nome == "WebFetch":
         dados = entrada.get("tool_input")
-        return isinstance(dados, dict) and publico(dados.get("url"))
+        return isinstance(dados, dict) and sem_arquivo_na_consulta(entrada) and publico(dados.get("url"))
     return False
 
 
